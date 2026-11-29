@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -72,16 +73,14 @@ type Server struct {
 
 	Config   Config
 	server   *http.Server
-	addr     string
 	lifetime *lifecycle.Manager
 }
 
-func (srv *Server) Run() error {
-	log.Info(context.Background(), "run server",
-		log.String("name", srv.Config.Name),
-		log.String("host", srv.Config.Host),
-		log.Int("port", srv.Config.Port),
-	)
+func (srv *Server) Start(ctx context.Context, onFailure func(error)) error {
+	cfg := srv.Config.HTTPS
+	if err := cfg.Validate(srv.Config.Port); err != nil {
+		return err
+	}
 	addr := listenAddr(srv.Config.Host, srv.Config.Port)
 	srv.server = &http.Server{
 		Addr:         addr,
@@ -89,17 +88,48 @@ func (srv *Server) Run() error {
 		ReadTimeout:  srv.Config.ReadTimeout,
 		WriteTimeout: srv.Config.writeTimeout(),
 	}
-	srv.addr = addr
-
-	err := srv.server.ListenAndServe()
-	if err != nil {
-		if errors.Is(err, http.ErrServerClosed) {
-			return nil
+	var lc net.ListenConfig
+	var secure net.Listener
+	if cfg.Enabled {
+		cert, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
+		if err != nil {
+			return fmt.Errorf("load server.https certificate: %w", err)
 		}
-
-		return err
+		srv.server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
+		secure, err = lc.Listen(ctx, "tcp", listenAddr(srv.Config.Host, cfg.Port))
+		if err != nil {
+			return fmt.Errorf("listen HTTPS: %w", err)
+		}
 	}
-
+	plain, err := lc.Listen(ctx, "tcp", addr)
+	if err != nil {
+		if secure != nil {
+			_ = secure.Close()
+		}
+		return fmt.Errorf("listen HTTP: %w", err)
+	}
+	serve := func(ln net.Listener, https bool) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				onFailure(fmt.Errorf("HTTP server panic: %v", recovered))
+			}
+		}()
+		var err error
+		if https {
+			err = srv.server.ServeTLS(ln, "", "")
+		} else {
+			err = srv.server.Serve(ln)
+		}
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			onFailure(err)
+		}
+	}
+	log.Info(ctx, "HTTP listening", log.String("addr", plain.Addr().String()))
+	go serve(plain, false)
+	if secure != nil {
+		log.Info(ctx, "HTTPS listening", log.String("addr", secure.Addr().String()))
+		go serve(secure, true)
+	}
 	return nil
 }
 

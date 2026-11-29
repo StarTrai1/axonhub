@@ -26,6 +26,8 @@ func TestResponsesUnclassifiedEncryptionGuards(t *testing.T) {
 		want                             bool
 	}{
 		{name: "observed envelope", want: true},
+		{name: "hub trace", message: strings.Replace(rejectedUnclassifiedCiphertextMessage, "[trace_id=", "[hub-] [trace_id=", 1), want: true},
+		{name: "unknown relay trailer", message: strings.Replace(rejectedUnclassifiedCiphertextMessage, "[trace_id=", "[other] [trace_id=", 1)},
 		{name: "whole input", param: "input", want: true},
 		{name: "indexed reasoning", param: "input[1].encrypted_content", want: true},
 		{name: "code alias alone with exact message", message: rejectedRedactedCiphertextMessage, want: true},

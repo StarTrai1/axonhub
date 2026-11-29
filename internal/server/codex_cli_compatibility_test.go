@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
@@ -103,7 +104,20 @@ func TestCodexCLICompatibility(t *testing.T) {
 	require.NoError(t, err)
 	h.channels.SetEnabledChannelsForTest([]*biz.Channel{ch})
 	require.NoError(t, h.system.SetCodexCompatibilitySettings(h.ctx, biz.CodexCompatibilitySettings{Enabled: true, ChannelID: &h.source.ID}))
-	gateway := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	home, cwd := t.TempDir(), t.TempDir()
+	cert, rootPEM := codexLoopbackCertificate(t)
+	der, err := x509.MarshalPKCS8PrivateKey(cert.PrivateKey)
+	require.NoError(t, err)
+	serverPEM, keyPEM := filepath.Join(home, "leaf.pem"), filepath.Join(home, "key.pem")
+	require.NoError(t, os.WriteFile(serverPEM, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o600))
+	require.NoError(t, os.WriteFile(keyPEM, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}), 0o600))
+	var lc net.ListenConfig
+	slot, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	secureAddr := slot.Addr().(*net.TCPAddr)
+	require.NoError(t, slot.Close())
+	gateway := New(Config{Host: "127.0.0.1", HTTPS: HTTPSConfig{Enabled: true, Port: secureAddr.Port, CertFile: serverPEM, KeyFile: keyPEM}})
+	gateway.Any("/*path", gin.WrapH(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/codex/v1/user-auth-credential/whoami":
 			whoami.Add(1)
@@ -115,13 +129,15 @@ func TestCodexCLICompatibility(t *testing.T) {
 			}
 		}
 		h.router.ServeHTTP(w, r)
-	}))
-	cert, rootPEM := codexLoopbackCertificate(t)
-	gateway.TLS = &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}
-	gateway.StartTLS()
-	t.Cleanup(gateway.Close)
-	base := gateway.URL + "/codex"
-	home, cwd := t.TempDir(), t.TempDir()
+	})))
+	require.NoError(t, gateway.Start(t.Context(), func(err error) { t.Errorf("gateway listener: %v", err) }))
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		assert.NoError(t, gateway.Shutdown(ctx))
+	})
+	gatewayURL := "https://" + secureAddr.String()
+	base := gatewayURL + "/codex"
 	certFile := filepath.Join(home, "gateway.pem")
 	require.NoError(t, os.WriteFile(certFile, rootPEM, 0o600))
 	auth, err := json.Marshal(map[string]string{"personal_access_token": h.key.Key})
@@ -157,7 +173,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 	require.EqualValues(t, 1, searches.Load())
 	require.EqualValues(t, 3, turns.Load())
 
-	legacyConfig := fmt.Sprintf("model=%q\nmodel_provider=\"OpenAI\"\n[model_providers.OpenAI]\nname=\"OpenAI\"\nbase_url=%q\nwire_api=\"responses\"\nrequires_openai_auth=true\n", model, gateway.URL+"/v1")
+	legacyConfig := fmt.Sprintf("model=%q\nmodel_provider=\"OpenAI\"\n[model_providers.OpenAI]\nname=\"OpenAI\"\nbase_url=%q\nwire_api=\"responses\"\nrequires_openai_auth=true\n", model, gatewayURL+"/v1")
 	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte(legacyConfig), 0o600))
 	legacyAuth, err := json.Marshal(map[string]string{"auth_mode": "apikey", "OPENAI_API_KEY": h.key.Key})
 	require.NoError(t, err)

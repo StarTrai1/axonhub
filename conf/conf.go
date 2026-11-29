@@ -153,6 +153,9 @@ func unmarshal(v *viper.Viper) (Config, error) {
 	if err := config.APIServer.Realtime.Validate(); err != nil {
 		return Config{}, err
 	}
+	if err := config.APIServer.HTTPS.Validate(config.APIServer.Port); err != nil {
+		return Config{}, err
+	}
 	if config.APIServer.LLMRequestTimeout < 0 {
 		return Config{}, fmt.Errorf("server.llm_request_timeout must not be negative")
 	}
@@ -254,6 +257,10 @@ func setDefaults(v *viper.Viper) {
 	// Server defaults
 	v.SetDefault("server.host", "0.0.0.0")
 	v.SetDefault("server.port", 8090)
+	v.SetDefault("server.https.enabled", false)
+	v.SetDefault("server.https.port", 8443)
+	v.SetDefault("server.https.cert_file", "")
+	v.SetDefault("server.https.key_file", "")
 	v.SetDefault("server.pid_file", "")
 	v.SetDefault("server.public_url", "")
 	v.SetDefault("server.trusted_proxies", []string{})

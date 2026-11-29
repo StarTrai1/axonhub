@@ -79,9 +79,10 @@ func (m *MemorySize) UnmarshalText(text []byte) error {
 }
 
 type Config struct {
-	Host      string `conf:"host" yaml:"host" json:"host"`
-	Port      int    `conf:"port" yaml:"port" json:"port"`
-	PublicURL string `conf:"public_url" yaml:"public_url" json:"public_url"`
+	HTTPS     HTTPSConfig `conf:"https" yaml:"https" json:"https"`
+	Host      string      `conf:"host" yaml:"host" json:"host"`
+	Port      int         `conf:"port" yaml:"port" json:"port"`
+	PublicURL string      `conf:"public_url" yaml:"public_url" json:"public_url"`
 	// TrustedProxies contains the proxy networks allowed to provide the
 	// X-Forwarded-For and X-Real-IP headers. An empty list disables proxy header
 	// trust and uses the direct TCP peer address.
@@ -126,6 +127,27 @@ type Config struct {
 	// This is important for backup restore which uploads large backup files.
 	// Default: 32 MB. Increase this if you have large backup files.
 	MaxMultipartMemory MemorySize `conf:"max_multipart_memory" yaml:"max_multipart_memory" json:"max_multipart_memory"`
+}
+
+// HTTPSConfig enables an additional listener using an operator-supplied PEM pair.
+type HTTPSConfig struct {
+	Enabled  bool   `conf:"enabled" yaml:"enabled" json:"enabled"`
+	Port     int    `conf:"port" yaml:"port" json:"port"`
+	CertFile string `conf:"cert_file" yaml:"cert_file" json:"cert_file"`
+	KeyFile  string `conf:"key_file" yaml:"key_file" json:"key_file"`
+}
+
+func (cfg HTTPSConfig) Validate(httpPort int) error {
+	if !cfg.Enabled {
+		return nil
+	}
+	if cfg.Port < 1 || cfg.Port > 65535 || cfg.Port == httpPort {
+		return fmt.Errorf("server.https.port must be a distinct port between 1 and 65535")
+	}
+	if cfg.CertFile == "" || cfg.KeyFile == "" {
+		return fmt.Errorf("server.https requires both cert_file and key_file")
+	}
+	return nil
 }
 
 type SSEKeepAlive struct {

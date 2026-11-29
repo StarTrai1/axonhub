@@ -71,7 +71,21 @@ codex resume -c 'model_provider="OpenAI"' THREAD_ID
 
 Starting a new thread with `codex` uses the top-level `openai` default. Both providers now point to the same `/codex` URL.
 
-For a migration trial, use a separate `CODEX_HOME` and set `CODEX_AUTHAPI_BASE_URL` in the environment of the CLI or editor before it loads the credential. Codex 0.172.0 interprets an `ah-` key passed to `login --with-access-token` as an Agent Identity JWT. Use the PAT file above for this gateway. Loopback HTTP supports local development. Use HTTPS with WebSocket upgrades and unbuffered SSE for remote access.
+For a migration trial, use a separate `CODEX_HOME` and set `CODEX_AUTHAPI_BASE_URL` in the environment of the CLI or editor before it loads the credential. Codex 0.172.0 interprets an `ah-` key passed to `login --with-access-token` as an Agent Identity JWT. Use the PAT file above for this gateway. Interactive Codex validates the workspace origin after account discovery and requires HTTPS, including on LAN and loopback addresses.
+
+Enable native HTTPS in the gateway's `config.yml`. Use a server certificate with a DNS or IP subject alternative name matching the address clients use. Keep its private key on the gateway. Trust the issuing CA on the Mac or point `CODEX_CA_CERTIFICATE` at its PEM root certificate.
+
+```yaml
+server:
+  port: 8090
+  https:
+    enabled: true
+    port: 8443
+    cert_file: "C:/AxonHub/tls/server.pem"
+    key_file: "C:/AxonHub/tls/server-key.pem"
+```
+
+Restart AxonHub to serve the same routes and channel policies on both ports. For a LAN gateway at `10.8.0.30`, set all three client URLs to `https://10.8.0.30:8443/codex` and allow the client to reach TCP 8443. Restart the service after replacing its certificate.
 
 The compatibility surface used by this guide is:
 

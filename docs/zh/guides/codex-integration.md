@@ -71,7 +71,21 @@ codex resume -c 'model_provider="OpenAI"' THREAD_ID
 
 直接运行 `codex` 创建的新线程会使用顶层默认值 `openai`。两个提供商都通过同一个 `/codex` 地址访问网关。
 
-试迁移时可使用独立的 `CODEX_HOME`，在 CLI 或编辑器读取凭据之前，先给它的启动进程设置 `CODEX_AUTHAPI_BASE_URL`。0.172.0 会把传给 `login --with-access-token` 的 `ah-` 密钥识别为 Agent Identity JWT，此网关应使用上面的 PAT 文件配置。本机回环支持 HTTP，远程访问请使用 HTTPS，并在反向代理中允许 WebSocket 升级和 SSE 实时传输。
+试迁移时可使用独立的 `CODEX_HOME`，在 CLI 或编辑器读取凭据之前，先给它的启动进程设置 `CODEX_AUTHAPI_BASE_URL`。0.172.0 会把传给 `login --with-access-token` 的 `ah-` 密钥识别为 Agent Identity JWT，此网关应使用上面的 PAT 文件配置。交互式 Codex 在账户查询成功后还会校验工作区地址，要求 HTTPS，包括局域网和回环地址。
+
+可在 AxonHub 的 `config.yml` 中启用原生 HTTPS。证书的 SAN 应包含客户端实际访问的域名或 IP；局域网用 IP 连接时签发包含该 IP SAN 的服务端证书。私钥留在网关，Mac 只需信任签发它的根 CA，或给 Codex 设置 `CODEX_CA_CERTIFICATE` 指向该 CA 的 PEM 文件。
+
+```yaml
+server:
+  port: 8090
+  https:
+    enabled: true
+    port: 8443
+    cert_file: "C:/AxonHub/tls/server.pem"
+    key_file: "C:/AxonHub/tls/server-key.pem"
+```
+
+重启后两个端口共用路由、鉴权和渠道策略。若网关的局域网 IP 为 `10.8.0.30`，客户端的三个地址均填写 `https://10.8.0.30:8443/codex`，并允许客户端访问 TCP 8443。更换证书后重启服务以加载新证书。
 
 本指南使用的兼容入口如下：
 

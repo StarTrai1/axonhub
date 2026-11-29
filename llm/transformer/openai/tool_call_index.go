@@ -17,7 +17,8 @@ type toolCallIndexer struct {
 	// last is the index of the tool call the latest delta belonged to, per choice index.
 	last map[int]int
 	// ids holds the ID of each tool call seen so far.
-	ids map[toolCallKey]string
+	ids   map[toolCallKey]string
+	names map[toolCallKey]string
 	// upstream maps each explicitly supplied index to its current output index.
 	upstream map[toolCallKey]int
 }
@@ -30,7 +31,7 @@ type toolCallKey struct {
 func newToolCallIndexer() *toolCallIndexer {
 	return &toolCallIndexer{
 		next: make(map[int]int), last: make(map[int]int), ids: make(map[toolCallKey]string),
-		upstream: make(map[toolCallKey]int),
+		upstream: make(map[toolCallKey]int), names: make(map[toolCallKey]string),
 	}
 }
 
@@ -45,7 +46,12 @@ func (x *toolCallIndexer) index(data []byte, choicePos, choiceIndex, pos, index 
 		// Some relays reuse an index for a different parallel call. Only a
 		// named call with a distinct ID starts a replacement; argument-only
 		// fragments continue the current call even if their ID changes.
-		if !known || name != "" && id != "" && previousID != "" && id != previousID {
+		last := toolCallKey{choiceIndex, x.last[choiceIndex]}
+		if !known && id != "" && name != "" && x.ids[last] == id && x.names[last] == name {
+			// A relay can renumber the active call between argument fragments.
+			output = last.index
+			x.upstream[key] = output
+		} else if !known || name != "" && id != "" && previousID != "" && id != previousID {
 			// Responses relays can pass their output_index through as a Chat
 			// tool index. Allocate a dense sequence per choice, starting at zero.
 			output = x.next[choiceIndex]
@@ -67,6 +73,9 @@ func (x *toolCallIndexer) index(data []byte, choicePos, choiceIndex, pos, index 
 	x.last[choiceIndex] = index
 	if id != "" {
 		x.ids[toolCallKey{choiceIndex, index}] = id
+	}
+	if name != "" {
+		x.names[toolCallKey{choiceIndex, index}] = name
 	}
 
 	return index

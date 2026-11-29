@@ -11,6 +11,21 @@ import (
 	"github.com/looplj/axonhub/llm/streams"
 )
 
+func TestToolCallRenumberedDuringArguments(t *testing.T) {
+	events := []*httpclient.StreamEvent{
+		{Data: []byte(`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"same","type":"function","function":{"name":"search","arguments":"{"}}]}}]}`)},
+		{Data: []byte(`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":2,"id":"same","type":"function","function":{"name":"search","arguments":"\"q\":1"}}]}}]}`)},
+		{Data: []byte(`{"choices":[{"index":0,"delta":{"tool_calls":[{"index":2,"function":{"arguments":"}"}}]}}]}`)},
+	}
+	body, _, err := AggregateStreamChunks(t.Context(), events, DefaultTransformChunk)
+	require.NoError(t, err)
+	var response llm.Response
+	require.NoError(t, json.Unmarshal(body, &response))
+	calls := response.Choices[0].Message.ToolCalls
+	require.Len(t, calls, 1)
+	require.JSONEq(t, `{"q":1}`, calls[0].Function.Arguments)
+}
+
 func TestToolCallIndexesKeepReusedUpstreamIndexesSeparate(t *testing.T) {
 	for _, indexes := range [][]string{{"0", "0", "1"}, {"4", "8", "9"}, {"null", "null", "null"}} {
 		t.Run(indexes[1], func(t *testing.T) {

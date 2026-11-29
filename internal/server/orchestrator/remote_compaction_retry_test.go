@@ -111,6 +111,7 @@ func (executor *localCompactionRetryExecutor) DoStream(_ context.Context, reques
 }
 
 func TestResponsesRejectedLocalCompactionRetriesTransientOpeningFailures(t *testing.T) {
+	serviceFailure := &httpclient.Error{StatusCode: 400, Body: []byte(`{"error":{"code":"invalid_request_unclassified","message":"模型服务调用失败 [trace_id=0123456789abcdef0123456789abcdef code=30000]"}}`)}
 	for _, scenario := range []struct {
 		name       string
 		failure    error
@@ -126,6 +127,9 @@ func TestResponsesRejectedLocalCompactionRetriesTransientOpeningFailures(t *test
 		{"disabled retries", bridgeTransientError(), 1, 2, true, 1, false},
 		{"model capacity reached then recovered", bridgeOverloadError(), 1, 2, false, 2, true},
 		{"opening EOF", io.ErrUnexpectedEOF, 1, 2, false, 2, true},
+		{"relay model service recovers", serviceFailure, 1, 3, false, 2, true},
+		{"relay model service only once", serviceFailure, 3, 3, false, 2, false},
+		{"relay model service with retries off", serviceFailure, 1, 3, true, 1, false},
 		{"relay wrapped upstream timeout", &httpclient.Error{StatusCode: 400, Body: []byte(`{"error":{"type":"invalid_request_error","message":"OpenAI Responses HTTP error [408]: The operation was timeout. [trace_id=synthetic]"}}`)}, 1, 2, false, 2, true},
 		{"ordinary validation", &httpclient.Error{StatusCode: 400, Body: []byte(`{"error":{"message":"invalid input"}}`)}, 1, 2, false, 1, false},
 		{"authorization rejection", &httpclient.Error{StatusCode: 401}, 1, 2, false, 1, false},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"time"
 
 	"github.com/looplj/axonhub/internal/ent"
@@ -31,6 +32,7 @@ func (a *remoteCompactionAdapter) startLocalCompactionStream(
 		}
 	}
 
+	retriedServiceFailure := false
 	for attempt := 0; ; attempt++ {
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
@@ -92,7 +94,18 @@ func (a *remoteCompactionAdapter) startLocalCompactionStream(
 		for _, middleware := range compatibility {
 			middleware.OnOutboundRawError(ctx, err)
 		}
-		if attempt >= maxRetries || ctx.Err() != nil || !canRetryLocalCompactionStream(outbound, err) {
+		if attempt >= maxRetries || ctx.Err() != nil {
+			return nil, execution, err
+		}
+		code, message, param, badRequest := responsesBadRequestDetails(err)
+		if badRequest && code == "invalid_request_unclassified" && param == "" && compactionRelayServiceFailure.MatchString(message) {
+			// This relay reports a service failure as a 400, without identifying
+			// a bad history item. Replay once without removing any input.
+			if retriedServiceFailure {
+				return nil, execution, err
+			}
+			retriedServiceFailure = true
+		} else if !canRetryLocalCompactionStream(outbound, err) {
 			return nil, execution, err
 		}
 		delay := max(retryDelay, outbound.SameChannelRetryDelay(err, attempt+1))
@@ -113,6 +126,8 @@ func (a *remoteCompactionAdapter) startLocalCompactionStream(
 		}
 	}
 }
+
+var compactionRelayServiceFailure = regexp.MustCompile(`^模型服务调用失败 \[trace_id=[a-fA-F0-9]{32} code=30000\]$`)
 
 func normalizeLocalCompactionError(ctx context.Context, outbound *PersistentOutboundTransformer, err error) error {
 	err = ClassifyUpstreamTransportError(err)

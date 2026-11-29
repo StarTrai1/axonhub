@@ -6,6 +6,11 @@
 server:
   host: "0.0.0.0"               # Server host (env: AXONHUB_SERVER_HOST)
   port: 8090                    # Server port (env: AXONHUB_SERVER_PORT)
+  https:
+    enabled: false              # Additional HTTPS listener on server.host
+    port: 8443
+    cert_file: ""               # PEM server certificate followed by its intermediates
+    key_file: ""                # Matching PEM private key, readable by the service
   # Only these proxy networks may provide X-Forwarded-For/X-Real-IP. Empty
   # means forwarded client IP headers are ignored and the TCP peer is used.
   trusted_proxies: []            # (env: AXONHUB_SERVER_TRUSTED_PROXIES)

@@ -130,13 +130,12 @@ func startServer() {
 						}
 					}()
 
-					go func() {
-						err := server.Run()
-						if err != nil {
-							log.Error(context.Background(), "server run error:", log.Cause(err))
-							os.Exit(1)
-						}
-					}()
+					if err := server.Start(ctx, func(err error) {
+						log.Error(context.Background(), "server run error", log.Cause(err))
+						os.Exit(1)
+					}); err != nil {
+						return err
+					}
 					go antigravity.InitVersion(context.Background()) //nolint:gosec // intentional detached context
 
 					return nil
