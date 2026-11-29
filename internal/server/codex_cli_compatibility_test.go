@@ -137,6 +137,23 @@ func TestCodexCLICompatibility(t *testing.T) {
 		assert.NoError(t, gateway.Shutdown(ctx))
 	})
 	gatewayURL := "https://" + secureAddr.String()
+	roots := x509.NewCertPool()
+	require.True(t, roots.AppendCertsFromPEM(rootPEM))
+	client := &http.Client{Transport: &http.Transport{
+		TLSClientConfig:   &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12},
+		ForceAttemptHTTP2: true,
+	}, Timeout: 5 * time.Second}
+	t.Cleanup(client.CloseIdleConnections)
+	for origin, protocol := range map[string]int{"http://" + gateway.server.Addr: 1, gatewayURL: 2} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, origin+"/codex/api/codex/accounts/check", nil)
+		require.NoError(t, err)
+		req.Header.Set("Authorization", "Bearer "+h.key.Key)
+		resp, err := client.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		require.Equal(t, protocol, resp.ProtoMajor)
+	}
 	base := gatewayURL + "/codex"
 	certFile := filepath.Join(home, "gateway.pem")
 	require.NoError(t, os.WriteFile(certFile, rootPEM, 0o600))

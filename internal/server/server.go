@@ -95,7 +95,12 @@ func (srv *Server) Start(ctx context.Context, onFailure func(error)) error {
 		if err != nil {
 			return fmt.Errorf("load server.https certificate: %w", err)
 		}
-		srv.server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}
+		// Serve and ServeTLS share net/http's one-time HTTP/2 setup. Advertise
+		// h2 explicitly so Serve also installs it when the HTTP listener wins.
+		srv.server.TLSConfig = &tls.Config{
+			MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert},
+			NextProtos: []string{"h2", "http/1.1"},
+		}
 		secure, err = lc.Listen(ctx, "tcp", listenAddr(srv.Config.Host, cfg.Port))
 		if err != nil {
 			return fmt.Errorf("listen HTTPS: %w", err)
@@ -124,7 +129,8 @@ func (srv *Server) Start(ctx context.Context, onFailure func(error)) error {
 			onFailure(err)
 		}
 	}
-	log.Info(ctx, "HTTP listening", log.String("addr", plain.Addr().String()))
+	srv.server.Addr = plain.Addr().String()
+	log.Info(ctx, "HTTP listening", log.String("addr", srv.server.Addr))
 	go serve(plain, false)
 	if secure != nil {
 		log.Info(ctx, "HTTPS listening", log.String("addr", secure.Addr().String()))
