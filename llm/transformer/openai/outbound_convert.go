@@ -259,6 +259,15 @@ func IsCodexBootstrapToolName(name string) bool {
 	}
 }
 
+// CodexBrowserTabsContext identifies standalone context provided by the client.
+// A tool with the same name and a call ID is an ordinary paired result.
+func CodexBrowserTabsContext(namespace, name, callID, output string) (string, bool) {
+	if namespace != "agent" || name != "browser_tabs" || strings.TrimSpace(callID) != "" || strings.TrimSpace(output) == "" {
+		return "", false
+	}
+	return "<external_browser_tabs>" + output + "</external_browser_tabs>", true
+}
+
 // MessageFromLLMWithConfig creates OpenAI Message from unified llm.Message with reasoning field configuration.
 func MessageFromLLMWithConfig(m llm.Message, reasoningField ReasoningField) Message {
 	var reasoningContent, reasoning *string
@@ -328,6 +337,13 @@ func MessageFromLLMWithConfig(m llm.Message, reasoningField ReasoningField) Mess
 
 	// Convert Content
 	msg.Content = MessageContentFromLLM(m.Content)
+	if msg.Role == "tool" && msg.Content.Content != nil {
+		if contextText, ok := CodexBrowserTabsContext(lo.FromPtr(m.ToolCallNamespace), lo.FromPtr(m.ToolCallName), lo.FromPtr(m.ToolCallID), *msg.Content.Content); ok {
+			msg.Role = "user"
+			msg.ToolCallID = nil
+			msg.Content.Content = &contextText
+		}
+	}
 
 	// Convert ToolCalls
 	if m.ToolCalls != nil {

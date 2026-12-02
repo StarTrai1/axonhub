@@ -73,6 +73,7 @@ func downgradeCodexBootstrapOutputs(body []byte) ([]byte, bool) {
 		!bytes.Contains(body, []byte("send_message_to_thread")) &&
 		!bytes.Contains(body, []byte("automation_update")) &&
 		!bytes.Contains(body, []byte("goal_objective")) &&
+		!bytes.Contains(body, []byte("browser_tabs")) &&
 		!bytes.Contains(body, []byte("codex_apps_")) {
 		return body, false
 	}
@@ -85,8 +86,7 @@ func downgradeCodexBootstrapOutputs(body []byte) ([]byte, bool) {
 	original := body
 	changed := false
 	for index, item := range input.Array() {
-		if item.Get("type").String() != "function_call_output" ||
-			!openai.IsCodexBootstrapToolName(item.Get("name").String()) {
+		if item.Get("type").String() != "function_call_output" {
 			continue
 		}
 		callID := item.Get("call_id")
@@ -95,8 +95,17 @@ func downgradeCodexBootstrapOutputs(body []byte) ([]byte, bool) {
 		}
 
 		output := item.Get("output")
+		name := item.Get("name").String()
 		var content any
 		switch {
+		case name == "browser_tabs":
+			text, ok := openai.CodexBrowserTabsContext(item.Get("namespace").String(), name, callID.String(), output.String())
+			if !ok || output.Type != gjson.String {
+				continue
+			}
+			content = []map[string]string{{"type": "input_text", "text": text}}
+		case !openai.IsCodexBootstrapToolName(name):
+			continue
 		case output.Type == gjson.String:
 			content = []map[string]string{{"type": "input_text", "text": output.String()}}
 		case output.IsArray() && len(output.Array()) > 0:

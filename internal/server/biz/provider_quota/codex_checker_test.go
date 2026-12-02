@@ -118,6 +118,7 @@ func buildCodexQuotaTestJWT(t *testing.T, accountID string) string {
 func TestCodexQuotaChecker_ListResets_ReturnsAvailableResets(t *testing.T) {
 	accessToken := buildCodexQuotaTestJWT(t, "acct_reset")
 	expiresAt := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second).Format(time.RFC3339)
+	later := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
 
 	httpClient := httpclient.NewHttpClientWithClient(&http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -131,10 +132,12 @@ func TestCodexQuotaChecker_ListResets_ReturnsAvailableResets(t *testing.T) {
 				Header:     make(http.Header),
 				Body: io.NopCloser(strings.NewReader(`{
 					"credits": [
+						{"id": "no_date", "status": "available"},
+						{"id": "later", "status": "available", "expires_at": "` + later + `"},
 						{"id": "cred_1", "status": "available", "reset_type": "codex_rate_limits", "granted_at": "2026-09-01T00:00:00Z", "expires_at": "` + expiresAt + `", "title": "Full reset", "description": "Ready to redeem"},
 						{"id": "cred_2", "status": "redeemed"}
 					],
-					"available_count": 1
+					"available_count": 3
 				}`)),
 			}, nil
 		}),
@@ -149,8 +152,10 @@ func TestCodexQuotaChecker_ListResets_ReturnsAvailableResets(t *testing.T) {
 
 	require.NoError(t, err)
 	require.True(t, resets.Supported)
-	require.Equal(t, 1, resets.AvailableCount)
-	require.Len(t, resets.Resets, 1)
+	require.Equal(t, 3, resets.AvailableCount)
+	require.Len(t, resets.Resets, 3)
+	require.Equal(t, "later", resets.Resets[1].ID)
+	require.Equal(t, "no_date", resets.Resets[2].ID)
 	require.Equal(t, "cred_1", resets.Resets[0].ID)
 	require.Equal(t, "available", resets.Resets[0].Status)
 	require.Equal(t, "codex_rate_limits", resets.Resets[0].Type)

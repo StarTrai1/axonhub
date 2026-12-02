@@ -78,8 +78,8 @@ jobs:
       matrix:
         include:
           # Keep only the current stable CLI; replace this version on upgrades.
-          - {codex: '0.172.0', model: gpt-6.2-sol}
-          - {codex: '0.172.0', model: gpt-6.2-astra}
+          - {codex: '0.173.0', model: gpt-6.2-sol}
+          - {codex: '0.173.0', model: gpt-6.2-astra}
     env:
       PROBE_TEST_MODEL: ${{ matrix.model }}
       PROBE_TEST_CODEX_VERSION: ${{ matrix.codex }}
@@ -103,6 +103,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/codex-fixture/codex-package-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP/codex-fixture"
           codex_binary=$(find "$RUNNER_TEMP/codex-fixture" -type f -path '*/bin/codex' -print -quit)
           test -n "$codex_binary"
+          test "$("$codex_binary" --version)" = "codex-cli $CODEX_VERSION"
           echo "PROBE_TEST_CODEX=$codex_binary" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v7
         with:

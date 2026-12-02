@@ -79,6 +79,47 @@ func TestResponsesCompanionPageOutputWithoutCallIDBecomesChatUserMessage(t *test
 	require.Equal(t, "page context", lo.FromPtr(chatRequest.Messages[0].Content.Content))
 }
 
+func TestBrowserTabsContextOnHTTPAndChat(t *testing.T) {
+	for _, tc := range []struct {
+		name, namespace, callID, text string
+		convert                       bool
+	}{
+		{"standalone", "agent", "", "tabs", true},
+		{"paired", "agent", "call_1", "tabs", false},
+		{"other namespace", "other", "", "tabs", false},
+		{"empty", "agent", "", " ", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			item := map[string]string{"type": "function_call_output", "namespace": tc.namespace, "name": "browser_tabs", "output": tc.text}
+			if tc.callID != "" {
+				item["call_id"] = tc.callID
+			}
+			body, err := json.Marshal(map[string]any{"model": "test", "input": []map[string]string{item}, "previous_response_id": "resp_1"})
+			require.NoError(t, err)
+			req := &httpclient.Request{Body: body}
+			httpReq := PrepareHTTPTransportRequest(req, false)
+			parsed, err := NewWebSocketInboundTransformer().TransformRequest(t.Context(), req)
+			require.NoError(t, err)
+			chat := openai.RequestFromLLM(t.Context(), parsed, openai.ReasoningFieldNone)
+			require.Len(t, chat.Messages, 1)
+			require.Equal(t, "function_call_output", gjson.GetBytes(req.Body, "input.0.type").String())
+			require.Equal(t, "resp_1", gjson.GetBytes(httpReq.Body, "previous_response_id").String())
+			if tc.convert {
+				const want = "<external_browser_tabs>tabs</external_browser_tabs>"
+				require.Equal(t, "user", gjson.GetBytes(httpReq.Body, "input.0.role").String())
+				require.Equal(t, want, gjson.GetBytes(httpReq.Body, "input.0.content.0.text").String())
+				require.Equal(t, "user", chat.Messages[0].Role)
+				require.Equal(t, want, lo.FromPtr(chat.Messages[0].Content.Content))
+				require.Nil(t, chat.Messages[0].ToolCallID)
+			} else {
+				require.Same(t, req, httpReq)
+				require.Equal(t, "tool", chat.Messages[0].Role)
+				require.Equal(t, tc.callID, lo.FromPtr(chat.Messages[0].ToolCallID))
+			}
+		})
+	}
+}
+
 func TestResponsesGoalObjectiveOutputWithoutCallIDBecomesChatUserMessage(t *testing.T) {
 	body := []byte(`{"model":"synthetic-model","input":[
 		{"type":"function_call_output","name":"goal_objective","namespace":"agent","output":"finish the task"}

@@ -130,6 +130,8 @@ server:
 
 Codex 0.172.0 uses `compaction_trigger` on `/codex/responses` for native V2 compaction. Clients that request a standalone compaction can use `/codex/responses/compact`. History notes require a separate service. Fast and Ultrafast controls follow the model catalog and the eligible inference channels. For GIF generation, enable `features.image_generation_animation` and select a channel that supports the requested output.
 
+Compatibility CI runs the official Codex CLI 0.173.0 with both `gpt-6.2-sol` and `gpt-6.2-astra`, covering PAT authentication, standalone search, and session resume. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
+
 ### Working with Model Profiles
 AxonHub model profiles remap incoming model names to provider-specific equivalents:
 - Create a profile in the AxonHub console and add mapping rules (exact name or regex).

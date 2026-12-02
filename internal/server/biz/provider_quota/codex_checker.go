@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -141,6 +142,20 @@ func (c *CodexQuotaChecker) ListResets(ctx context.Context, ch *ent.Channel) (Re
 			Description: credit.Description,
 		})
 	}
+	// The first available credit is the default for an untargeted reset.
+	// Keep the provider's order for ties and credits without an expiry.
+	slices.SortStableFunc(resets, func(a, b Reset) int {
+		switch {
+		case a.ExpiresAt == nil && b.ExpiresAt == nil:
+			return 0
+		case a.ExpiresAt == nil:
+			return 1
+		case b.ExpiresAt == nil:
+			return -1
+		default:
+			return a.ExpiresAt.Compare(*b.ExpiresAt)
+		}
+	})
 	availableCount := len(resets)
 	if response.AvailableCount != nil && *response.AvailableCount > availableCount {
 		availableCount = *response.AvailableCount
