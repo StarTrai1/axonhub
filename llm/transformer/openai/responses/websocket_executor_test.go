@@ -2632,6 +2632,27 @@ func TestNormalizeWebSocketEventPreservesFlattenedFields(t *testing.T) {
 	require.Equal(t, "flat message", payload["message"])
 }
 
+func TestNormalizeWebSocketProviderErrorCodes(t *testing.T) {
+	for _, tc := range []struct{ fields, want string }{
+		{`"code":9007199254740993`, "9007199254740993"},
+		{`"code":429,"status":"RESOURCE_EXHAUSTED"`, "RESOURCE_EXHAUSTED"},
+		{`"code":false`, "false"},
+		{`"code":{"provider":"detail"}`, ""},
+	} {
+		raw := []byte(`{"type":"error","stream_id":"lane","error":{"message":"failed",` + tc.fields + `}}`)
+		var got struct {
+			Code     string
+			StreamID string `json:"stream_id"`
+			Error    struct{ Code, Message string }
+		}
+		require.NoError(t, json.Unmarshal(normalizeWebSocketEvent(raw), &got))
+		require.Equal(t, tc.want, got.Code)
+		require.Equal(t, tc.want, got.Error.Code)
+		require.Equal(t, "failed", got.Error.Message)
+		require.Equal(t, "lane", got.StreamID)
+	}
+}
+
 func TestToWebSocketURL(t *testing.T) {
 	got, err := toWebSocketURL("https://api.openai.com/v1/responses")
 	require.NoError(t, err)

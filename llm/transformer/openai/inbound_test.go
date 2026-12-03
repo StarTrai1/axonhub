@@ -1050,6 +1050,22 @@ func TestMessage_ToLLMMessage_WithGeminiThoughtSignature(t *testing.T) {
 	require.Equal(t, "base64_signature", *got.ReasoningSignature)
 }
 
+func TestGoogleThoughtSignatureWireAliases(t *testing.T) {
+	for _, tc := range []struct{ fields, want string }{
+		{`"thoughtSignature":"camel"`, "camel"},
+		{`"thoughtSignature":"camel","thought_signature":"canonical"`, "canonical"},
+		{`"thought_signature":" ","thoughtSignature":"camel"`, "camel"},
+		{`"thoughtSignature":false,"thought_signature":"canonical"`, "canonical"},
+	} {
+		var msg Message
+		require.NoError(t, json.Unmarshal([]byte(`{"role":"assistant","tool_calls":[{"id":"call_1","type":"function","function":{"name":"test","arguments":"{}"},"extra_content":{"google":{`+tc.fields+`}}}]}`), &msg))
+		require.Equal(t, tc.want, lo.FromPtr(msg.ToLLMMessage().ReasoningSignature))
+		encoded, err := json.Marshal(msg.ToolCalls[0].ExtraContent.Google)
+		require.NoError(t, err)
+		require.JSONEq(t, `{"thought_signature":"`+tc.want+`"}`, string(encoded))
+	}
+}
+
 func TestMessage_ToLLMMessage_WithAlreadyPrefixedGeminiThoughtSignature(t *testing.T) {
 	msg := Message{
 		Role: "assistant",

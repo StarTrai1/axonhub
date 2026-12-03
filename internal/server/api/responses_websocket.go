@@ -25,6 +25,7 @@ import (
 	"github.com/looplj/axonhub/internal/server/orchestrator"
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/transformer/openai/codex"
+	"github.com/looplj/axonhub/llm/transformer/openai/responses"
 	"github.com/looplj/axonhub/llm/transformer/shared"
 )
 
@@ -915,6 +916,9 @@ func writeResponsesWebSocketResult(
 				return err
 			}
 			eventType := gjson.GetBytes(event.Data, "type").String()
+			if eventType == "error" {
+				data = responses.NormalizeWebSocketErrorCodes(data)
+			}
 			status := gjson.GetBytes(event.Data, "response.status").String()
 			if err := writeStreamDelivery(ctx, stream, func() (bool, error) {
 				if err := writeResponsesWebSocketMessage(writer, websocket.TextMessage, data); err != nil {
@@ -1165,7 +1169,7 @@ func writeResponsesWebSocketError(writer *responsesWebSocketWriter, httpErr *htt
 		var envelope struct {
 			Error map[string]any `json:"error"`
 		}
-		if err := json.Unmarshal(httpErr.Body, &envelope); err == nil && len(envelope.Error) > 0 {
+		if err := json.Unmarshal(responses.NormalizeWebSocketErrorCodes(httpErr.Body), &envelope); err == nil && len(envelope.Error) > 0 {
 			detail = envelope.Error
 		}
 	}

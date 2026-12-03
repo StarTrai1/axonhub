@@ -525,7 +525,7 @@ func TestResponsesWebSocketWritesProtocolAndProcessingErrorsWithoutClosingConnec
 			URL:        "",
 			StatusCode: http.StatusBadGateway,
 			Status:     "",
-			Body:       []byte(`{"error":{"message":"` + err.Error() + `","type":"upstream_error","code":"provider_unavailable"}}`),
+			Body:       []byte(`{"error":{"message":"` + err.Error() + `","type":"upstream_error","code":503,"status":"provider_unavailable"}}`),
 			Headers:    nil,
 		}
 	}

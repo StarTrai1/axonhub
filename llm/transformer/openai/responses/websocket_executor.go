@@ -1859,11 +1859,12 @@ func terminalWebSocketEventEvicts(eventType string) bool {
 }
 
 func normalizeWebSocketEvent(raw []byte) []byte {
-	var payload map[string]any
-	if err := json.Unmarshal(raw, &payload); err != nil {
+	if gjson.GetBytes(raw, "type").String() != "error" {
 		return append([]byte(nil), raw...)
 	}
-	if payload["type"] != "error" {
+	raw = NormalizeWebSocketErrorCodes(raw)
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
 		return append([]byte(nil), raw...)
 	}
 	errorValue, ok := payload["error"].(map[string]any)
