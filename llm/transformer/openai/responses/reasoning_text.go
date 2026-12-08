@@ -9,12 +9,22 @@ func reasoningItemText(item Item) string {
 	for _, summary := range item.Summary {
 		text.WriteString(summary.Text)
 	}
-	if text.Len() > 0 || item.Content == nil {
-		return text.String()
+	if text.Len() == 0 && item.Content != nil {
+		if item.Content.Text != nil {
+			text.WriteString(*item.Content.Text)
+		}
+		for _, part := range item.Content.Items {
+			if part.Text != nil && (part.Type == "" || part.Type == "reasoning_text" || part.Type == "summary_text" || part.Type == "text") {
+				text.WriteString(*part.Text)
+			}
+		}
 	}
-	for _, part := range item.Content.Items {
-		if part.Type == "reasoning_text" && part.Text != nil {
-			text.WriteString(*part.Text)
+	if text.Len() == 0 && item.ReasoningContent != nil {
+		if item.ReasoningContent.Text != nil {
+			text.WriteString(*item.ReasoningContent.Text)
+		}
+		for _, part := range item.ReasoningContent.Items {
+			text.WriteString(part.Text)
 		}
 	}
 	return text.String()

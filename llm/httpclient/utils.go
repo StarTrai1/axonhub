@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/klauspost/compress/zstd"
@@ -248,8 +249,8 @@ var blockedHeaders = map[string]bool{
 	// policy layer runs; explicit pass-through owns client-UA forwarding.
 	"User-Agent": true,
 
-	// AxonHub customized headers that should not be forwarded to upstream to avoid recognition.
-	// NOTE: user customized trace/thread headers will be sent to upstream.
+	// AxonHub's internal headers are excluded from default inbound auto-merge.
+	// Client-defined trace/thread headers using non-Ah prefixes remain eligible for pass-through.
 	"Ah-Trace-Id":  true,
 	"Ah-Thread-Id": true,
 
@@ -258,13 +259,14 @@ var blockedHeaders = map[string]bool{
 	"X-Initiator": true,
 }
 
-// blockedHeaderPrefixes lists header prefixes that should not be forwarded to upstream.
-// For example, Cloudflare adds Cf-* and Cdn-* headers that can cause upstream providers to reject requests.
+// blockedHeaderPrefixes lists prefixes excluded from the default inbound auto-merge.
+// Explicit outbound channel headers are handled separately.
 var blockedHeaderPrefixes = []string{
 	"X-Forwarded-",
 	"Tailscale-",
 	"Cf-",
 	"Cdn-",
+	"Ah-",
 }
 
 // isBlockedHeader checks whether a header (in canonical form) should be blocked from forwarding.
@@ -317,19 +319,20 @@ func MergeInboundRequest(dest, src *Request) *Request {
 		return dest
 	}
 
-	inboundHeaders := src.Headers
-	if len(dest.SkipInboundHeaders) > 0 {
-		inboundHeaders = src.Headers.Clone()
-		for name := range inboundHeaders {
-			for _, skipped := range dest.SkipInboundHeaders {
-				if strings.EqualFold(name, skipped) {
-					delete(inboundHeaders, name)
-					break
-				}
+	srcHeaders := src.Headers
+	if (len(dest.SkipInboundHeaders) > 0 || dest.SkipInboundHeaderFilter != nil) && len(srcHeaders) > 0 {
+		filtered := make(http.Header, len(srcHeaders))
+		for k, v := range srcHeaders {
+			if (dest.SkipInboundHeaderFilter != nil && dest.SkipInboundHeaderFilter(http.CanonicalHeaderKey(k))) ||
+				slices.ContainsFunc(dest.SkipInboundHeaders, func(skipped string) bool { return strings.EqualFold(k, skipped) }) {
+				continue
 			}
+			filtered[k] = v
 		}
+		srcHeaders = filtered
 	}
-	dest.Headers = MergeHTTPHeaders(dest.Headers, inboundHeaders)
+
+	dest.Headers = MergeHTTPHeaders(dest.Headers, srcHeaders)
 
 	if !dest.SkipInboundQueryMerge {
 		dest.Query = MergeHTTPQuery(dest.Query, src.Query)
@@ -396,11 +399,12 @@ func FinalizeAuthHeaders(req *Request) (*Request, error) {
 // Blocked, sensitive, and library-managed headers are not merged.
 func MergeHTTPHeaders(dest, src http.Header) http.Header {
 	for k, v := range src {
-		if IsSensitiveHeader(k) || libManagedHeaders[k] || isBlockedHeader(k) {
+		canonicalKey := http.CanonicalHeaderKey(k)
+		if IsSensitiveHeader(canonicalKey) || libManagedHeaders[canonicalKey] || isBlockedHeader(canonicalKey) {
 			continue
 		}
 
-		if mergeWithAppendHeaders[k] {
+		if mergeWithAppendHeaders[canonicalKey] {
 			if existingValues, ok := dest[k]; ok {
 				dest[k] = lo.Uniq(append(existingValues, v...))
 			} else {

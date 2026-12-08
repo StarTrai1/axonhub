@@ -40,7 +40,14 @@ import { useRequestPermissions } from '../../../hooks/useRequestPermissions';
 import { useSwitchRequestChannel } from '../data';
 import { Request } from '../data/schema';
 import { type MetricColorKey, metricColorTextClass } from '../utils/metric-colors';
-import { calculateTokensPerSecond, calculateTotalTimeTokensPerSecond, getEffectiveRequestLatencyMs, getTokensPerSecondValue, getTotalTimeTokensPerSecondValue } from '../utils/tokens-per-second';
+import { matchesRequestChannelFilter, matchesRequestStatusFilter } from '../utils/request-filters';
+import {
+  calculateTokensPerSecond,
+  calculateTotalTimeTokensPerSecond,
+  getEffectiveRequestLatencyMs,
+  getTokensPerSecondValue,
+  getTotalTimeTokensPerSecondValue,
+} from '../utils/tokens-per-second';
 import { getRealtimeRouteModel, getRequestModelAuditTooltip, getUpstreamModelAudit } from '../utils/upstream-model-audit';
 import { useMetricColorSettings } from '../utils/use-metric-colors';
 import { getStatusColor } from './help';
@@ -242,7 +249,7 @@ export function useRequestsColumns(options?: UseRequestsColumnsOptions): ColumnD
       id: 'status',
       accessorKey: 'status',
       enableHiding: false,
-      filterFn: (row, id, value) => value.includes(row.getValue(id)),
+      filterFn: (row, _id, value) => matchesRequestStatusFilter(row.original, Array.isArray(value) ? value : []),
       cell: () => null,
     },
     {
@@ -576,11 +583,7 @@ export function useRequestsColumns(options?: UseRequestsColumnsOptions): ColumnD
                 </div>
               );
             },
-            filterFn: (row, _id, value) => {
-              if (value.length === 0) return true;
-              const channel = row.original.executions?.edges?.[0]?.node?.channel ?? row.original.channel;
-              return !!channel?.id && value.includes(channel.id);
-            },
+            filterFn: (row, _id, value) => matchesRequestChannelFilter(row.original, Array.isArray(value) ? value : []),
           },
           {
             id: 'channelAPIKeyIndex',

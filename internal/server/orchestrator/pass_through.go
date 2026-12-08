@@ -179,6 +179,10 @@ func applyResponsesTransportRequestBody(outbound *PersistentOutboundTransformer)
 			return request, nil
 		}
 
+		if outbound.state.SkipRequestBodyPassThrough {
+			return request, nil
+		}
+
 		llmRequest := outbound.state.LlmRequest
 		if !outbound.allowPassThroughBody(ctx, llmRequest, request) {
 			return request, nil
@@ -243,6 +247,10 @@ func applyPassThroughRequestBody(outbound *PersistentOutboundTransformer, hooks 
 		}
 
 		if !passThroughEnabled && !responsesTransportAdaptationEnabled(outbound) {
+			return request, nil
+		}
+
+		if outbound.state.SkipRequestBodyPassThrough {
 			return request, nil
 		}
 
@@ -791,8 +799,9 @@ func applyUserAgentPassThrough(outbound *PersistentOutboundTransformer) pipeline
 		}
 		codexChannel := currentChannel.Channel != nil && currentChannel.Channel.Type == channel.TypeCodex
 
-		if passThroughEnabled || channelTestRequest {
-			// Use the original client identity for pass-through and trusted internal channel tests.
+		if (passThroughEnabled || channelTestRequest) && (request.SkipInboundHeaderFilter == nil || !request.SkipInboundHeaderFilter("User-Agent")) {
+			// Pass-through enabled: use the original client's User-Agent, unless the
+			// outbound transformer explicitly owns and blocks inbound User-Agent.
 			if outbound.state.LlmRequest != nil && outbound.state.LlmRequest.RawRequest != nil {
 				if clientUA := outbound.state.LlmRequest.RawRequest.Headers.Get("User-Agent"); clientUA != "" {
 					request.Headers.Set("User-Agent", clientUA)
@@ -817,7 +826,7 @@ func applyUserAgentPassThrough(outbound *PersistentOutboundTransformer) pipeline
 // captureRawProviderResponse stores the raw provider response on state for response pass-through.
 func captureRawProviderResponse(outbound *PersistentOutboundTransformer) pipeline.Middleware {
 	return pipeline.OnRawResponse("capture-raw-provider-response", func(ctx context.Context, response *httpclient.Response) (*httpclient.Response, error) {
-		if outbound.isResponsePassThroughEnabled() || responsesResponseTransportAdaptationEnabled(outbound) || responsesIdentityPreservationEnabled(outbound) {
+		if (outbound.isResponsePassThroughEnabled() || responsesResponseTransportAdaptationEnabled(outbound) || responsesIdentityPreservationEnabled(outbound)) && outbound.allowPassThroughResponse(ctx) {
 			outbound.state.RawProviderResponse = response
 		}
 
@@ -901,6 +910,10 @@ func captureRawProviderStreamWithTerminalGrace(
 			}
 
 			return cacheNativeResponsesSessionStream(ctx, outbound.state, stream), nil
+		}
+
+		if !outbound.allowPassThroughResponse(ctx) {
+			return stream, nil
 		}
 
 		channel := outbound.GetCurrentChannel()
@@ -1511,6 +1524,10 @@ func applyPassThroughStream(outbound *PersistentOutboundTransformer) pipeline.Mi
 		adaptResponses := responsesResponseTransportAdaptationEnabled(outbound)
 		preserveResponses := responsesIdentityPreservationEnabled(outbound)
 		if !outbound.isResponsePassThroughEnabled() && !adaptResponses && !preserveResponses {
+			return stream, nil
+		}
+
+		if !outbound.allowPassThroughResponse(ctx) {
 			return stream, nil
 		}
 

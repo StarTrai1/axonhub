@@ -643,7 +643,11 @@ func (a *streamAggregator) processEvent(ev *StreamEvent) {
 					item.Result = ev.Item.Result
 				}
 				if ev.Item.Action != nil {
-					item.Action = ev.Item.Action
+					if item.Type == "web_search_call" {
+						item.Action = mergeWebSearchAction(item.Action, ev.Item.Action)
+					} else {
+						item.Action = ev.Item.Action
+					}
 				}
 				if ev.Item.Results != nil {
 					item.Results = append(item.Results[:0], ev.Item.Results...)
@@ -918,6 +922,7 @@ func (a *streamAggregator) buildResponse() *Response {
 					Type:   item.Type,
 					Status: lo.ToPtr(item.Status),
 					Role:   item.Role,
+					Action: item.Action,
 				})
 			}
 		}

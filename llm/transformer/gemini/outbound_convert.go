@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -17,11 +18,11 @@ import (
 
 // convertLLMToGeminiRequest converts unified Request to Gemini GenerateContentRequest.
 func convertLLMToGeminiRequest(chatReq *llm.Request) *GenerateContentRequest {
-	return convertLLMToGeminiRequestWithConfig(chatReq, nil)
+	return convertLLMToGeminiRequestWithConfig(context.Background(), chatReq, nil)
 }
 
 //nolint:maintidx // Checked.
-func convertLLMToGeminiRequestWithConfig(chatReq *llm.Request, config *Config) *GenerateContentRequest {
+func convertLLMToGeminiRequestWithConfig(ctx context.Context, chatReq *llm.Request, config *Config) *GenerateContentRequest {
 	req := &GenerateContentRequest{}
 
 	// Convert generation config
@@ -71,111 +72,24 @@ func convertLLMToGeminiRequestWithConfig(chatReq *llm.Request, config *Config) *
 		hasGenerationConfig = true
 	}
 
-	// Priority 1: Parse ExtraBody from llm.Request (higher priority)
-	var hasExtraBodyThinkingConfig bool
-
-	if len(chatReq.ExtraBody) > 0 {
-		extraBody := geminioai.ParseExtraBody(chatReq.ExtraBody)
-		if extraBody != nil && extraBody.Google != nil && extraBody.Google.ThinkingConfig != nil {
-			// Convert geminioai.ThinkingConfig to gemini.ThinkingConfig
-			geminiThinkingConfig := &ThinkingConfig{
-				IncludeThoughts: extraBody.Google.ThinkingConfig.IncludeThoughts,
-			}
-
-			// Priority 1: Use ThinkingLevel if present (takes absolute priority)
-			if extraBody.Google.ThinkingConfig.ThinkingLevel != "" {
-				level := extraBody.Google.ThinkingConfig.ThinkingLevel
-				// Map "minimal" to "low" for consistency
-				if strings.ToLower(level) == "minimal" {
-					level = "low"
-				}
-
-				geminiThinkingConfig.ThinkingLevel = level
-				// Don't set ThinkingBudget when ThinkingLevel is present
-			} else if extraBody.Google.ThinkingConfig.ThinkingBudget != nil {
-				// Priority 2: Use ThinkingBudget if no level
-				if extraBody.Google.ThinkingConfig.ThinkingBudget.IntValue != nil {
-					// Integer budget: use as ThinkingBudget
-					geminiThinkingConfig.ThinkingBudget = lo.ToPtr(int64(*extraBody.Google.ThinkingConfig.ThinkingBudget.IntValue))
-				} else if extraBody.Google.ThinkingConfig.ThinkingBudget.StringValue != nil {
-					// String budget: convert to ThinkingLevel for standard values
-					strVal := strings.ToLower(*extraBody.Google.ThinkingConfig.ThinkingBudget.StringValue)
-					switch strVal {
-					case "low", "minimal":
-						geminiThinkingConfig.ThinkingLevel = "low"
-					case "medium":
-						geminiThinkingConfig.ThinkingLevel = "medium"
-					case "high":
-						geminiThinkingConfig.ThinkingLevel = "high"
-					default:
-						// Unknown string value, use as-is
-						geminiThinkingConfig.ThinkingLevel = strVal
-					}
-				}
-			}
-
-			gc.ThinkingConfig = geminiThinkingConfig
-			hasGenerationConfig = true
-			hasExtraBodyThinkingConfig = true
-		}
+	// An explicit provider level or budget overrides the unified budget and effort.
+	thinkingInput := shared.GeminiThinkingInput{Effort: chatReq.ReasoningEffort, Budget: chatReq.ReasoningBudget}
+	if extraBody := geminioai.ParseExtraBody(chatReq.ExtraBody); extraBody != nil && extraBody.Google != nil && extraBody.Google.ThinkingConfig != nil {
+		thinkingInput = extraBody.Google.ThinkingConfig.ThinkingInput(thinkingInput)
 	}
 
-	// Convert reasoning effort to thinking config
-	// Priority: ExtraBody > ReasoningBudget > ReasoningEffort > default
-	if !hasExtraBodyThinkingConfig {
-		if chatReq.ReasoningBudget != nil {
-			// Priority 1: Use ReasoningBudget if provided
-			// Prefer ThinkingLevel for Gemini 3 models when budget falls within standard ranges
-			if shouldUseThinkingLevelForBudget(chatReq.Model, *chatReq.ReasoningBudget) {
-				// Convert budget to effort level for standard ranges
-				effort := thinkingBudgetToReasoningEffort(*chatReq.ReasoningBudget)
-				gc.ThinkingConfig = &ThinkingConfig{
-					IncludeThoughts: true,
-					ThinkingLevel:   effort,
-				}
-			} else {
-				// Use ThinkingBudget for non-standard values
-				gc.ThinkingConfig = &ThinkingConfig{
-					IncludeThoughts: true,
-					ThinkingBudget:  lo.ToPtr(min(*chatReq.ReasoningBudget, maxGeminiThinkingBudget(chatReq.Model))),
-				}
-			}
+	var budgetOverrides map[string]int64
+	if config != nil {
+		budgetOverrides = config.ReasoningEffortToBudget
+	}
 
-			hasGenerationConfig = true
-		} else if chatReq.ReasoningEffort != "" {
-			// Priority 2: Convert from ReasoningEffort if provided
-			// Use ThinkingLevel for standard effort values (low, medium, high)
-			// to preserve the original format when possible
-			thinkingConfig := &ThinkingConfig{
-				IncludeThoughts: true,
-			}
-
-			// GenerateContent on Gemini 2.5 uses numeric budgets. Gemini 3
-			// keeps the level representation, including xhigh/max -> high.
-			effort := strings.ToLower(chatReq.ReasoningEffort)
-			if strings.HasPrefix(geminiModelName(chatReq.Model), "gemini-2.5-") {
-				thinkingConfig.ThinkingBudget = lo.ToPtr(gemini25EffortBudget(chatReq.Model, effort, config))
-			} else {
-				switch effort {
-				case "none", "low", "medium", "high":
-					thinkingConfig.ThinkingLevel = chatReq.ReasoningEffort
-				case "xhigh", "max":
-					thinkingConfig.ThinkingLevel = "high"
-					model := geminiModelName(chatReq.Model)
-					if effort == "xhigh" && (model == "gemini-4-neon" || strings.HasPrefix(model, "gemini-4-neon-") ||
-						model == "gemini-4-hydrogen" || strings.HasPrefix(model, "gemini-4-hydrogen-")) {
-						thinkingConfig.ThinkingLevel = "xhigh"
-					}
-				default:
-					// For non-standard effort values, convert to budget
-					thinkingBudget := reasoningEffortToThinkingBudgetWithConfig(chatReq.ReasoningEffort, config)
-					thinkingConfig.ThinkingBudget = lo.ToPtr(min(thinkingBudget, maxGeminiThinkingBudget(chatReq.Model)))
-				}
-			}
-
-			gc.ThinkingConfig = thinkingConfig
-			hasGenerationConfig = true
+	if thinking := shared.ResolveGeminiThinking(ctx, chatReq.Model, thinkingInput, budgetOverrides); thinking != nil {
+		gc.ThinkingConfig = &ThinkingConfig{
+			IncludeThoughts: thinking.IncludeThoughts,
+			ThinkingLevel:   thinking.Level,
+			ThinkingBudget:  thinking.Budget,
 		}
+		hasGenerationConfig = true
 	}
 
 	// Convert modalities to responseModalities

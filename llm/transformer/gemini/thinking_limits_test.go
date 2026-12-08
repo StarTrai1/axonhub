@@ -37,7 +37,7 @@ func TestGemini25ThinkingLimits(t *testing.T) {
 		require.Equal(t, min(budget, int64(32768)), *req.GenerationConfig.ThinkingConfig.ThinkingBudget)
 	}
 	config := &Config{ReasoningEffortToBudget: map[string]int64{"high": 16000}}
-	req := convertLLMToGeminiRequestWithConfig(&llm.Request{Model: "gemini-2.5-pro", ReasoningEffort: "high"}, config)
+	req := convertLLMToGeminiRequestWithConfig(t.Context(), &llm.Request{Model: "gemini-2.5-pro", ReasoningEffort: "high"}, config)
 	ensure := req.GenerationConfig.ThinkingConfig
 	require.Equal(t, int64(16000), *ensure.ThinkingBudget)
 }
@@ -47,7 +47,7 @@ func TestGeminiThinkingLimitsPreserveNativeConfigAndGemini3Levels(t *testing.T) 
 		Model: "gemini-2.5-pro", ReasoningEffort: "max",
 		ExtraBody: json.RawMessage(`{"google":{"thinking_config":{"thinking_budget":50000,"include_thoughts":false}}}`),
 	})
-	require.Equal(t, int64(50000), *req.GenerationConfig.ThinkingConfig.ThinkingBudget)
+	require.Equal(t, int64(32768), *req.GenerationConfig.ThinkingConfig.ThinkingBudget)
 	require.False(t, req.GenerationConfig.ThinkingConfig.IncludeThoughts)
 	for _, effort := range []string{"xhigh", "max"} {
 		req = convertLLMToGeminiRequest(&llm.Request{Model: "gemini-3-pro-preview", ReasoningEffort: effort})

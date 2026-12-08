@@ -20,6 +20,7 @@ import (
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/modelname"
 	"github.com/looplj/axonhub/llm/pipeline"
+	"github.com/looplj/axonhub/llm/transformer/mistral"
 )
 
 // Precompiled regex patterns for sanitizeResponseBody to avoid recompiling on each call.
@@ -369,6 +370,10 @@ func ExtractErrorMessage(err error) string {
 	detail := gjson.GetBytes(httpErr.Body, "detail")
 	if detail.Type == gjson.String && strings.TrimSpace(detail.String()) != "" {
 		return detail.String()
+	}
+
+	if msg := mistral.ErrorMessage(httpErr.Body); msg != "" {
+		return msg
 	}
 
 	return httpErr.Error()

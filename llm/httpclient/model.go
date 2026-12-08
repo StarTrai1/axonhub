@@ -72,6 +72,12 @@ type Request struct {
 	// delayed terminal event after the client-facing stream has already completed.
 	DetachedStreamTimeout time.Duration `json:"-"`
 
+	// SkipInboundHeaderFilter when non-nil, prevents matching inbound headers
+	// (passed in http.CanonicalHeaderKey form) from being merged during
+	// MergeInboundRequest, avoiding in-place mutation of shared inbound headers
+	// across retries and channel switches.
+	SkipInboundHeaderFilter func(canonicalKey string) bool `json:"-"`
+
 	OnResponseHeaders func(context.Context, http.Header) `json:"-"`
 }
 
