@@ -27,6 +27,9 @@ func TestResponsesUnclassifiedEncryptionGuards(t *testing.T) {
 	}{
 		{name: "observed envelope", want: true},
 		{name: "hub trace", message: strings.Replace(rejectedUnclassifiedCiphertextMessage, "[trace_id=", "[hub-] [trace_id=", 1), want: true},
+		{name: "request ID then trace", message: strings.Replace(rejectedUnclassifiedCiphertextMessage, "[trace_id=", "(request id: relay_122298) [trace_id=", 1), want: true},
+		{name: "malformed request ID", message: strings.Replace(rejectedUnclassifiedCiphertextMessage, "[trace_id=", "(request id: bad id) [trace_id=", 1)},
+		{name: "misordered request ID", message: rejectedUnclassifiedCiphertextMessage + " (request id: relay_122298)"},
 		{name: "unknown relay trailer", message: strings.Replace(rejectedUnclassifiedCiphertextMessage, "[trace_id=", "[other] [trace_id=", 1)},
 		{name: "whole input", param: "input", want: true},
 		{name: "indexed reasoning", param: "input[1].encrypted_content", want: true},

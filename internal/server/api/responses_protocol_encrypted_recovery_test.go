@@ -34,6 +34,10 @@ func TestResponsesProtocolUnclassifiedEncryptionContinuation(t *testing.T) {
 	testResponsesProtocolEncryptionContinuation(t, "The encrypted content gAAA...vlah could not be verified. Reason: Encrypted content could not be decrypted or parsed. [trace_id=synthetic-trace code=30000]", "invalid_request_unclassified", "", false, "gpt-6.2-astra", "gpt-6.2-sol")
 }
 
+func TestResponsesProtocolRequestIDTraceEncryptionContinuation(t *testing.T) {
+	testResponsesProtocolEncryptionContinuation(t, "The encrypted content gAAA...uA== could not be verified. Reason: Encrypted content could not be decrypted or parsed. (request id: synthetic_122298) [trace_id=synthetic-trace code=30000]", "invalid_request_unclassified", "", false, "gpt-6.2-astra")
+}
+
 func TestResponsesProtocolInvalidEncryptedSummaryContinuation(t *testing.T) {
 	testResponsesProtocolEncryptionContinuation(t, "invalid encrypted summary (request id: synthetic_59958)", "validation_error", "", false)
 }
