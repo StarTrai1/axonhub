@@ -132,63 +132,45 @@ func ShouldRetryWithDifferentEndpoint(statusCode int) bool {
 	return statusCode == 429 || statusCode == 403 || statusCode == 404 || (statusCode >= 500 && statusCode < 600)
 }
 
-// antigravityTiers are the Gemini 3 thinking tiers that Antigravity model names can carry.
 var antigravityTiers = []string{"low", "medium", "high"}
 
-// splitAntigravityTier separates a Gemini 3 tier suffix from a model name.
-// For example: "gemini-3-pro-high" -> ("gemini-3-pro", "high").
+// A tier suffix selects the endpoint and takes precedence over the requested effort.
 func splitAntigravityTier(modelName string) (string, string) {
 	lowerModel := strings.ToLower(modelName)
-	if !strings.HasPrefix(lowerModel, "gemini-3") {
-		return modelName, ""
-	}
-
 	for _, tier := range antigravityTiers {
-		if strings.HasSuffix(lowerModel, "-"+tier) {
-			return modelName[:len(modelName)-len(tier)-1], tier
+		base, ok := strings.CutSuffix(lowerModel, "-"+tier)
+		if ok && (strings.HasPrefix(base, "gemini-3") || base == "gemini-4-argon") {
+			return modelName[:len(base)], tier
 		}
 	}
 
 	return modelName, ""
 }
 
-// transformModelForAntigravity transforms model names to match Antigravity API requirements.
-// The Antigravity API requires tier suffixes for gemini-3-pro models (e.g., gemini-3-pro-low).
-// Without an explicit tier, the suffix follows the fitted thinkingLevel so the
-// model name and request body agree; it defaults to -low as in the reference.
-// Reference: opencode-antigravity-auth/src/plugin/transform/model-resolver.ts lines 196-217.
-func transformModelForAntigravity(modelName, thinkingLevel string) string {
-	// First normalize to remove any existing prefixes/suffixes
+func transformModelForAntigravity(modelName, thinkingLevel, reasoningEffort string) string {
 	normalized := NormalizeModelName(modelName)
-	if _, tier := splitAntigravityTier(normalized); tier != "" || !strings.HasPrefix(strings.ToLower(normalized), "gemini-3-pro") {
+	lowerModel := strings.ToLower(normalized)
+	switch lowerModel {
+	case "gemini-4-argon":
+		// The catalog has no bare endpoint. An omitted thinking config still needs a route.
+		if thinkingLevel == "" {
+			thinkingLevel = "high"
+		}
+		return normalized + "-" + thinkingLevel
+	case "claude-opus-5-5", "claude-sonnet-5-5":
+		tier := strings.ToLower(reasoningEffort)
+		if tier != "low" && tier != "medium" {
+			tier = "high"
+		}
+		return normalized + "-" + tier
+	}
+	if _, tier := splitAntigravityTier(normalized); tier != "" || !strings.HasPrefix(lowerModel, "gemini-3-pro") {
 		return normalized
 	}
 
-	// Image models keep the reference default; only text tiers follow the level.
-	if slices.Contains(antigravityTiers, thinkingLevel) && !strings.Contains(strings.ToLower(normalized), "image") {
+	// Gemini 3 Pro text endpoints follow the fitted level. Image endpoints default to low.
+	if slices.Contains(antigravityTiers, thinkingLevel) && !strings.Contains(lowerModel, "image") {
 		return normalized + "-" + thinkingLevel
 	}
-
 	return normalized + "-low"
-}
-
-// Tiered catalog entries have no bare generation endpoint. Resolve only these
-// known families, and leave explicit or unknown upstream IDs untouched.
-func resolveAntigravityTieredModel(model, effort string) (string, string) {
-	normalized := NormalizeModelName(model)
-	for _, base := range []string{"gemini-4-argon", "claude-opus-5-5", "claude-sonnet-5-5"} {
-		if normalized == base {
-			tier := strings.ToLower(effort)
-			if tier != "low" && tier != "medium" {
-				tier = "high"
-			}
-			return base + "-" + tier, tier
-		}
-		for _, tier := range []string{"low", "medium", "high"} {
-			if normalized == base+"-"+tier {
-				return normalized, tier
-			}
-		}
-	}
-	return transformModelForAntigravity(model, effort), ""
 }

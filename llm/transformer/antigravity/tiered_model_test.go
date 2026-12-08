@@ -24,6 +24,7 @@ func TestAntigravityTieredCatalogRequests(t *testing.T) {
 	require.NoError(t, err)
 	for _, tc := range []struct{ model, effort, want, tier string }{
 		{"gemini-4-argon", "", "gemini-4-argon-high", "high"},
+		{"gemini-4-argon", "unrecognized", "gemini-4-argon-high", ""},
 		{"gemini-4-argon", "medium", "gemini-4-argon-medium", "medium"},
 		{"gemini-4-argon", "low", "gemini-4-argon-low", "low"},
 		{"gemini-4-argon-low", "high", "gemini-4-argon-low", "low"},
@@ -41,8 +42,8 @@ func TestAntigravityTieredCatalogRequests(t *testing.T) {
 			wire, err := adapter.TransformRequest(t.Context(), req)
 			require.NoError(t, err)
 			require.Equal(t, tc.want, gjson.GetBytes(wire.Body, "model").String())
+			require.Equal(t, tc.tier, gjson.GetBytes(wire.Body, "request.generationConfig.thinkingConfig.thinkingLevel").String())
 			if tc.tier != "" {
-				require.Equal(t, tc.tier, gjson.GetBytes(wire.Body, "request.generationConfig.thinkingConfig.thinkingLevel").String())
 				require.False(t, gjson.GetBytes(wire.Body, "request.generationConfig.thinkingConfig.thinkingBudget").Exists())
 			}
 			after, err := json.Marshal(req)

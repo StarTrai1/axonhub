@@ -225,21 +225,11 @@ func (t *Transformer) TransformRequest(ctx context.Context, llmReq *llm.Request)
 	// Antigravity API requires tier suffixes for gemini-3-pro (e.g., gemini-3-pro-low),
 	// chosen from the same fitted level as the request body.
 	// Store the original model name in metadata for the executor to use for routing
-	effort := llmReq.ReasoningEffort
-	if geminiReq.GenerationConfig != nil && geminiReq.GenerationConfig.ThinkingConfig != nil && geminiReq.GenerationConfig.ThinkingConfig.ThinkingLevel != "" {
-		effort = geminiReq.GenerationConfig.ThinkingConfig.ThinkingLevel
+	var thinkingLevel string
+	if geminiReq.GenerationConfig != nil && geminiReq.GenerationConfig.ThinkingConfig != nil {
+		thinkingLevel = geminiReq.GenerationConfig.ThinkingConfig.ThinkingLevel
 	}
-	transformedModel, tier := resolveAntigravityTieredModel(llmReq.Model, effort)
-	if tier != "" && strings.HasPrefix(transformedModel, "gemini-4-argon-") {
-		if geminiReq.GenerationConfig == nil {
-			geminiReq.GenerationConfig = &gemini.GenerationConfig{}
-		}
-		if geminiReq.GenerationConfig.ThinkingConfig == nil {
-			geminiReq.GenerationConfig.ThinkingConfig = &gemini.ThinkingConfig{IncludeThoughts: true}
-		}
-		geminiReq.GenerationConfig.ThinkingConfig.ThinkingBudget = nil
-		geminiReq.GenerationConfig.ThinkingConfig.ThinkingLevel = tier
-	}
+	transformedModel := transformModelForAntigravity(llmReq.Model, thinkingLevel, llmReq.ReasoningEffort)
 
 	// 5. Wrap in Antigravity Envelope
 	envelope := NewAntigravityEnvelope(t.config.Project, transformedModel, geminiReq)
@@ -308,11 +298,9 @@ func (t *Transformer) TransformRequest(ctx context.Context, llmReq *llm.Request)
 }
 
 // antigravityGeminiInput prepares the request the Gemini transformer serializes.
-// A Gemini 3 tier in the model name (e.g. gemini-3-pro-high) wins over any
-// requested effort, budget or explicit level; only the summary choice is kept.
-// Without any thinking request, Gemini 3 models default to low, as Antigravity
-// clients do. Claude models are not Gemini models: an explicit numeric budget for
-// a Claude thinking model is returned separately and forwarded unchanged.
+// An explicit Gemini 3 or Argon model tier wins over requested effort and budget.
+// Preserve the caller's summary choice. With no thinking request, Gemini 3
+// defaults to low and Argon to high. Claude thinking budgets are passed separately.
 func antigravityGeminiInput(llmReq *llm.Request) (llm.Request, *gemini.ThinkingConfig) {
 	geminiInput := *llmReq
 	model := NormalizeModelName(llmReq.Model)
@@ -354,10 +342,13 @@ func antigravityGeminiInput(llmReq *llm.Request) (llm.Request, *gemini.ThinkingC
 				ThinkingConfig: &geminioai.ThinkingConfig{IncludeThoughts: explicitConfig.IncludeThoughts},
 			}})
 		}
-	case llmReq.ReasoningEffort == "" && llmReq.ReasoningBudget == nil && explicitConfig == nil &&
-		strings.HasPrefix(lowerModel, "gemini-3") && shared.GeminiUsesThinkingLevel(geminiInput.Model):
-		// Do not add a default if an explicit setting is later rejected or omitted.
-		geminiInput.ReasoningEffort = "low"
+	case llmReq.ReasoningEffort == "" && llmReq.ReasoningBudget == nil && explicitConfig == nil:
+		switch {
+		case lowerModel == "gemini-4-argon":
+			geminiInput.ReasoningEffort = "high"
+		case strings.HasPrefix(lowerModel, "gemini-3") && shared.GeminiUsesThinkingLevel(geminiInput.Model):
+			geminiInput.ReasoningEffort = "low"
+		}
 	}
 
 	return geminiInput, nil

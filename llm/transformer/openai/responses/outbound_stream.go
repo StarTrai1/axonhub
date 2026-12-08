@@ -76,7 +76,7 @@ type outboundStreamState struct {
 	refusalParts        map[outboundTextPart]*outboundTextState
 	refusalDelivered    bool
 	reasoningContent    strings.Builder
-	lastSummaryIndex    map[string]int
+	summaryCursors      map[string]reasoningSummaryCursor
 	currentMessagePhase *string
 
 	// Tool call tracking
@@ -702,14 +702,12 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 		itemID := lo.FromPtr(streamEvent.ItemID)
 		delta := streamEvent.Delta
 		if itemID != "" && delta != "" && streamEvent.Type == StreamEventTypeReasoningSummaryTextDelta {
-			if s.state.lastSummaryIndex == nil {
-				s.state.lastSummaryIndex = make(map[string]int)
+			if s.state.summaryCursors == nil {
+				s.state.summaryCursors = make(map[string]reasoningSummaryCursor)
 			}
-			index := lo.FromPtr(streamEvent.SummaryIndex)
-			if previous, seen := s.state.lastSummaryIndex[itemID]; seen && index != previous {
-				delta = "\n\n" + delta
-			}
-			s.state.lastSummaryIndex[itemID] = index
+			cursor := s.state.summaryCursors[itemID]
+			delta = cursor.appendDelta(lo.FromPtr(streamEvent.SummaryIndex), delta)
+			s.state.summaryCursors[itemID] = cursor
 		}
 		s.state.reasoningContent.WriteString(delta)
 		if itemID == "" {

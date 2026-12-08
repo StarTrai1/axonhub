@@ -1,19 +1,38 @@
 package responses
 
-import "strings"
+import (
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// reasoningSummaryCursor preserves provider whitespace when flattening summary parts.
+type reasoningSummaryCursor struct {
+	index int
+	last  rune
+	seen  bool
+}
+
+func (c *reasoningSummaryCursor) appendDelta(index int, text string) string {
+	if text == "" {
+		return text
+	}
+	first, _ := utf8.DecodeRuneInString(text)
+	if c.seen && c.index != index && !unicode.IsSpace(c.last) && !unicode.IsSpace(first) {
+		text = "\n\n" + text
+	}
+	c.index, c.seen = index, true
+	c.last, _ = utf8.DecodeLastRuneInString(text)
+	return text
+}
 
 // Some compatible providers return reasoning_text in content without a summary.
 // Prefer a nonempty summary and never combine it with the alternative text.
 func reasoningItemText(item Item) string {
 	var text strings.Builder
-	for _, summary := range item.Summary {
-		if summary.Text == "" {
-			continue
-		}
-		if text.Len() > 0 {
-			text.WriteString("\n\n")
-		}
-		text.WriteString(summary.Text)
+	var summaryCursor reasoningSummaryCursor
+	for i, summary := range item.Summary {
+		text.WriteString(summaryCursor.appendDelta(i, summary.Text))
 	}
 	if text.Len() == 0 && item.Content != nil {
 		if item.Content.Text != nil {
