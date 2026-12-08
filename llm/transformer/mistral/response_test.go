@@ -62,15 +62,17 @@ func TestTransformStream_DropsPAndPreservesUsageChunk(t *testing.T) {
 	stream, err := out.TransformStream(t.Context(), &httpclient.Request{APIFormat: llm.APIFormatOpenAIChatCompletion.String()}, streams.SliceStream([]*httpclient.StreamEvent{
 		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"think"}]}]}}],"p":"drop-me"}`)},
 		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":""}],"closed":true},{"type":"text","text":"Hi"}]}}]}`)},
-		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{}"}}]}}]}`)},
+		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_1","type":"function","function":{"name":"lookup","arguments":"{"}}]}}]}`)},
+		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":4,"id":"call_2","type":"function","function":{"name":"lookup","arguments":"{}"}}]}}]}`)},
+		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"}"}}]}}]}`)},
 		{Data: []byte(`{"id":"1","object":"chat.completion.chunk","created":1,"model":"m","choices":[],"usage":{"prompt_tokens":3,"completion_tokens":5,"total_tokens":8}}`)},
 		{Data: []byte(`[DONE]`)},
 	}))
 	require.NoError(t, err)
 	var (
-		contents     []string
-		sawToolIndex bool
-		finalUsage   *llm.Usage
+		contents    []string
+		toolIndexes []int
+		finalUsage  *llm.Usage
 	)
 	for stream.Next() {
 		chunk := stream.Current()
@@ -89,13 +91,14 @@ func TestTransformStream_DropsPAndPreservesUsageChunk(t *testing.T) {
 		if chunk.Choices[0].Delta.ReasoningContent != nil {
 			contents = append(contents, "think:"+*chunk.Choices[0].Delta.ReasoningContent)
 		}
-		if len(chunk.Choices[0].Delta.ToolCalls) > 0 {
-			sawToolIndex = chunk.Choices[0].Delta.ToolCalls[0].Index == 1
+		for _, call := range chunk.Choices[0].Delta.ToolCalls {
+			toolIndexes = append(toolIndexes, call.Index)
 		}
 	}
 	require.NoError(t, stream.Err())
 	require.Equal(t, []string{"think:think", "Hi"}, contents)
-	require.True(t, sawToolIndex)
+	// The Chat stream maps sparse provider indexes to stable slots per choice.
+	require.Equal(t, []int{0, 1, 0}, toolIndexes)
 	require.NotNil(t, finalUsage)
 	require.Equal(t, int64(3), finalUsage.PromptTokens)
 	require.Equal(t, int64(5), finalUsage.CompletionTokens)

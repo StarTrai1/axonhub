@@ -419,7 +419,8 @@ func TestInboundTransformer_TransformStream_PreservesWebSearchCallsFromChunkMeta
 	require.Equal(t, "message", output[0].Type)
 	require.Equal(t, "Search result without inline citations", lo.FromPtr(output[0].Content.Items[0].Text))
 	require.Equal(t, "ws_456", output[1].ID)
-	require.Equal(t, "latest ai news", output[1].Action.WebSearch.Query)
+	require.Nil(t, output[1].Action)
+	require.JSONEq(t, `[{ "type":"search_result","url":"https://example.com/source" }]`, string(output[1].Results))
 	requireStreamOutputIndexes(t, actualEvents, output)
 }
 
@@ -458,7 +459,7 @@ func TestWebSearchRoundTripKeepsStreamOutputIndexes(t *testing.T) {
 		`{"type":"response.output_item.added","output_index":1,"item":{"id":"ws_1","type":"web_search_call","status":"in_progress"}}`,
 		`{"type":"response.output_text.delta","output_index":2,"delta":"The answer."}`,
 		`{"type":"response.output_item.done","output_index":1,"item":{"id":"ws_1","type":"web_search_call","status":"completed","action":{"type":"search","query":"topic"}}}`,
-		`{"type":"response.completed","response":{"id":"resp_1","status":"completed","output":[{"type":"web_search_call","id":"ws_1","status":"completed","action":{"type":"search","sources":[{"type":"url","url":"https://example.com"}]}},{"type":"web_search_call","id":"ws_late","status":"completed","action":{"type":"search","query":"late"}}]}}`,
+		`{"type":"response.completed","response":{"id":"resp_1","status":"completed","output":[{"type":"web_search_call","id":"ws_1","status":"completed","results":[{"url":"https://example.com"}],"action":{"type":"search","sources":[{"type":"url","url":"https://example.com"}]}},{"type":"web_search_call","id":"ws_late","status":"completed","action":{"type":"search","query":"late"}}]}}`,
 	}
 	var wire []*httpclient.StreamEvent
 	for _, raw := range source {
@@ -489,6 +490,7 @@ func TestWebSearchRoundTripKeepsStreamOutputIndexes(t *testing.T) {
 	require.Equal(t, "ws_1", output[1].ID)
 	require.Equal(t, "topic", output[1].Action.WebSearch.Query)
 	require.Len(t, output[1].Action.WebSearch.Sources, 1)
+	require.JSONEq(t, `[{"url":"https://example.com"}]`, string(output[1].Results))
 	require.Equal(t, "The answer.", *output[2].Content.Items[0].Text)
 	require.Equal(t, "ws_late", output[3].ID)
 

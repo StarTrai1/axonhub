@@ -75,6 +75,7 @@ var (
 		{"gemini-3.7-flash", geminiThinkingCapability{known: true, levels: geminiLowToHigh}},
 		{"gemini-3.8-flash", geminiThinkingCapability{known: true, levels: geminiLowToHigh}},
 		{"gemini-4-neon", geminiThinkingCapability{known: true, levels: geminiLowToXHigh}},
+		{"gemini-4-neon-for-cyber", geminiThinkingCapability{known: true, levels: geminiLowToXHigh}},
 		{"gemini-4-hydrogen", geminiThinkingCapability{known: true, levels: geminiLowToXHigh}},
 		{"gemini-4-carbon", geminiThinkingCapability{known: true, levels: geminiLowToHigh}},
 		{"gemini-4-argon", geminiThinkingCapability{known: true, levels: geminiLowToHigh}},

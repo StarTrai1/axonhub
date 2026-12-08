@@ -504,8 +504,11 @@ func (s *responsesInboundStream) emitWebSearchItems(final bool) error {
 			}
 		}
 		item := s.aggregator.outputItemsByID[call.ID]
-		// A terminal snapshot can enrich an already completed search with sources.
+		// A terminal snapshot can enrich an already completed search.
 		item.Action = call.Action
+		if call.Results != nil {
+			item.Results = append(item.Results[:0], call.Results...)
+		}
 		if item.Status != "in_progress" {
 			continue
 		}

@@ -3884,10 +3884,16 @@ func TestPassThroughStream_ResponsePolicyVeto(t *testing.T) {
 	rawEvents := []*httpclient.StreamEvent{{Data: json.RawMessage(`"raw-evt"`)}}
 	captured, err := captureRawProviderStream(outbound).OnOutboundRawStream(ctx, testHTTPStream(rawEvents))
 	require.NoError(t, err)
-	assert.Nil(t, state.PassThroughRecorder, "vetoed stream should not attach raw recorder")
+	require.Nil(t, state.RawStreamCh)
+	require.True(t, captured.Next())
+	require.Equal(t, rawEvents[0], captured.Current())
+	require.False(t, captured.Next())
+	require.NoError(t, captured.Err())
 
-	// Even if a recorder were pre-populated, applyPassThroughStream must respect the veto.
-	state.PassThroughRecorder = &rawEventRecorder{source: captured}
+	// A queued raw event from an earlier attempt must also respect the veto.
+	state.RawStreamCh = make(chan *httpclient.StreamEvent, 1)
+	state.RawStreamCh <- rawEvents[0]
+	close(state.RawStreamCh)
 	transformed := testHTTPStream([]*httpclient.StreamEvent{{Data: json.RawMessage(`"transformed-evt"`)}})
 	result, err := applyPassThroughStream(outbound).OnInboundRawStream(ctx, transformed)
 	require.NoError(t, err)
@@ -3961,7 +3967,7 @@ func TestPassThroughStream_MistralChatVetoKeepsTransformedRequestAndStream(t *te
 	assert.Equal(t, "system", gjson.GetBytes(executor.lastRequest.Body, "messages.0.role").String())
 
 	// Response stream pass-through was vetoed: thinking chunk became OpenAI reasoning_content.
-	assert.Nil(t, state.PassThroughRecorder)
+	assert.Nil(t, state.RawStreamCh)
 	var reasoningText, contentText string
 	for _, ev := range events {
 		if string(ev.Data) == "[DONE]" {
