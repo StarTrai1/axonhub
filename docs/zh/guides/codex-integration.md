@@ -130,7 +130,9 @@ server:
 
 Codex 0.172.0 的原生 V2 压缩通过 `/codex/responses` 发送 `compaction_trigger`，需要独立压缩的客户端可使用 `/codex/responses/compact`。历史笔记需要单独的服务。Fast 和 Ultrafast 的显示取决于模型目录，实际执行取决于可用推理渠道。使用 GIF 生图时可启用 `features.image_generation_animation`，并选择支持所需输出的渠道。
 
-兼容性 CI 使用官方 Codex CLI 0.173.0，分别以 `gpt-6.2-sol` 和 `gpt-6.2-astra` 运行，覆盖 PAT、独立搜索和会话续接。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
+自定义网关的 HTTPS 基址以 `/codex` 结尾时，客户端可自动发现当前 API 密钥可见的模型。网关分别转发响应字段与流事件字段排除请求头，并保留缓存搜索和索引搜索设置。
+
+兼容性 CI 使用官方 Codex CLI 0.174.0，分别以 `gpt-6.2-sol` 和 `gpt-6.2-astra` 运行，覆盖 PAT、独立搜索和会话续接。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
 
 ### 使用模型配置文件
 AxonHub 的模型配置文件支持将请求模型映射到具体提供商模型：

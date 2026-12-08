@@ -2497,6 +2497,9 @@ func TestHeaderPoolIdentityIgnoresPerRequestTraceHeaders(t *testing.T) {
 	changedThread.Set("Thread-Id", "thread-2")
 	excludedFields := base.Clone()
 	excludedFields.Set("X-Codex-Exclude", "tools")
+	streamFields := excludedFields.Clone()
+	streamFields.Set("X-Codex-Exclude-Stream-Fields", "delta.sequence_number")
+	require.NotEqual(t, headerPoolIdentity(excludedFields), headerPoolIdentity(streamFields))
 	moreExcludedFields := excludedFields.Clone()
 	moreExcludedFields.Add("X-Codex-Exclude", "usage.attribution")
 

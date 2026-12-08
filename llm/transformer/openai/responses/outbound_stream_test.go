@@ -615,6 +615,7 @@ func TestOutboundTransformer_TransformStream_AssociatesReasoningSummaryWithItem(
 		{Type: "response.created", Data: []byte(`{"type":"response.created","response":{"id":"resp_reasoning_summary","object":"response","created_at":1700000000,"model":"gpt-5","status":"in_progress","output":[]}}`)},
 		{Type: "response.output_item.added", Data: []byte(`{"type":"response.output_item.added","output_index":0,"item":{"id":"rs_first","type":"reasoning","summary":[]}}`)},
 		{Type: "response.reasoning_summary_text.delta", Data: []byte(`{"type":"response.reasoning_summary_text.delta","item_id":"rs_first","output_index":0,"summary_index":0,"delta":"first"}`)},
+		{Type: "response.reasoning_summary_text.delta", Data: []byte(`{"type":"response.reasoning_summary_text.delta","item_id":"rs_first","output_index":0,"summary_index":1,"delta":"next"}`)},
 		{Type: "response.output_item.done", Data: []byte(`{"type":"response.output_item.done","output_index":0,"item":{"id":"rs_first","type":"reasoning","summary":[],"encrypted_content":"gAAAA_FIRST_BLOB"}}`)},
 		{Type: "response.output_item.added", Data: []byte(`{"type":"response.output_item.added","output_index":1,"item":{"id":"rs_second","type":"reasoning","summary":[]}}`)},
 		{Type: "response.reasoning_summary_text.delta", Data: []byte(`{"type":"response.reasoning_summary_text.delta","item_id":"rs_second","output_index":1,"summary_index":0,"delta":"second"}`)},
@@ -640,8 +641,8 @@ func TestOutboundTransformer_TransformStream_AssociatesReasoningSummaryWithItem(
 		summaryItemIDs = append(summaryItemIDs, metadata.ID)
 	}
 
-	require.Equal(t, []string{"first", "second"}, summaries)
-	require.Equal(t, []string{"rs_first", "rs_second"}, summaryItemIDs)
+	require.Equal(t, []string{"first", "\n\nnext", "second"}, summaries)
+	require.Equal(t, []string{"rs_first", "rs_first", "rs_second"}, summaryItemIDs)
 }
 
 // TestOutboundTransformer_TransformStream_HandlesReasoningText verifies that

@@ -45,8 +45,12 @@ type Tool struct {
 	Format *CustomToolFormat `json:"format,omitempty"`
 
 	// These fields are for web search.
-	Filters      *WebSearchFilters      `json:"filters,omitempty"`
-	UserLocation *WebSearchUserLocation `json:"user_location,omitempty"`
+	ExternalWebAccess  *bool                  `json:"external_web_access,omitempty"`
+	IndexedWebAccess   *bool                  `json:"indexed_web_access,omitempty"`
+	SearchContextSize  string                 `json:"search_context_size,omitempty"`
+	SearchContentTypes []string               `json:"search_content_types,omitempty"`
+	Filters            *WebSearchFilters      `json:"filters,omitempty"`
+	UserLocation       *WebSearchUserLocation `json:"user_location,omitempty"`
 
 	// This field is for ImageGeneration
 	Action string `json:"action,omitempty"`

@@ -1001,7 +1001,12 @@ func convertToolsToLLM(tools []Tool) ([]llm.Tool, error) {
 			})
 
 		case "web_search":
-			webSearch := &llm.WebSearch{}
+			webSearch := &llm.WebSearch{
+				ExternalWebAccess:  tool.ExternalWebAccess,
+				IndexedWebAccess:   tool.IndexedWebAccess,
+				SearchContextSize:  tool.SearchContextSize,
+				SearchContentTypes: append([]string(nil), tool.SearchContentTypes...),
+			}
 			if tool.Filters != nil {
 				webSearch.AllowedDomains = append(webSearch.AllowedDomains, tool.Filters.AllowedDomains...)
 				webSearch.BlockedDomains = append(webSearch.BlockedDomains, tool.Filters.BlockedDomains...)

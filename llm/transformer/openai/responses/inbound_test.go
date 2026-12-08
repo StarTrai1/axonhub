@@ -737,6 +737,24 @@ func TestInboundTransformer_TransformRequest_PreservesWebSearchTools(t *testing.
 	require.Equal(t, "approximate", tool.WebSearch.UserLocation.Type)
 }
 
+func TestWebSearchAccessRoundTrip(t *testing.T) {
+	for _, fields := range []string{
+		"",
+		`,"external_web_access":false`,
+		`,"external_web_access":true,"indexed_web_access":true,"search_context_size":"high","search_content_types":["text","image"]`,
+	} {
+		toolJSON := `{"type":"web_search"` + fields + "}"
+		inbound, err := NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{
+			Body: []byte(`{"model":"gpt-6.2-sol","input":"search","tools":[` + toolJSON + `]}`),
+		})
+		require.NoError(t, err)
+		require.Len(t, inbound.Tools, 1)
+		data, err := json.Marshal(convertWebSearchToTool(inbound.Tools[0]))
+		require.NoError(t, err)
+		require.JSONEq(t, toolJSON, string(data))
+	}
+}
+
 func TestInboundTransformer_TransformStream_AttachesAnnotationsToFirstTextItem(t *testing.T) {
 	trans := NewInboundTransformer()
 	stream, err := trans.TransformStream(t.Context(), streams.SliceStream([]*llm.Response{

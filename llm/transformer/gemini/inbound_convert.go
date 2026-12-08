@@ -95,9 +95,9 @@ func convertGeminiToLLMRequest(geminiReq *GenerateContentRequest) (*llm.Request,
 		}
 
 		// Convert ResponseSchema/ResponseJsonSchema to ResponseFormat json_schema
-		if len(gc.ResponseJsonSchema) > 0 {
+		if !xjson.IsNull(gc.ResponseJsonSchema) {
 			chatReq.ResponseFormat = geminiJSONSchemaResponseFormat(gc.ResponseJsonSchema)
-		} else if len(gc.ResponseSchema) > 0 {
+		} else if !xjson.IsNull(gc.ResponseSchema) {
 			chatReq.ResponseFormat = geminiJSONSchemaResponseFormat(normalizeGeminiSchema(gc.ResponseSchema))
 		} else if gc.ResponseMIMEType == "application/json" {
 			// If only ResponseMIMEType is set to JSON, use json_object

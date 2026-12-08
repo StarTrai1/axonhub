@@ -48,7 +48,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/models"):
 			catalogs.Add(1)
-			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"supported_reasoning_levels":[],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":[],"input_modalities":["text","image"],"tool_mode":"direct"}]}`, model, model)
+			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"supported_reasoning_levels":[],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":[],"input_modalities":["text","image"],"tool_mode":"direct"}]}`, model, "AxonHub catalog "+model)
 		case strings.HasSuffix(r.URL.Path, "/alpha/search"):
 			searches.Add(1)
 			body, err := io.ReadAll(r.Body)
@@ -168,11 +168,15 @@ func TestCodexCLICompatibility(t *testing.T) {
 		cmd := exec.CommandContext(ctx, binary, args...)
 		cmd.Dir = cwd
 		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "CODEX_HOME=" + home, "CODEX_AUTHAPI_BASE_URL=" + base, "NO_PROXY=127.0.0.1,localhost", "HTTPS_PROXY=http://127.0.0.1:1", "HTTP_PROXY=http://127.0.0.1:1"}
-		cmd.Env = append(cmd.Env, "CODEX_CA_CERTIFICATE="+certFile)
+		cmd.Env = append(cmd.Env, "CODEX_CA_CERTIFICATE="+certFile, "AXONHUB_FIXTURE_KEY="+h.key.Key)
 		out, err := cmd.CombinedOutput()
 		require.NoError(t, err, string(out))
 		return string(out)
 	}
+	gatewayProvider := fmt.Sprintf(`model_providers.gateway={name="AxonHub",base_url=%q,env_key="AXONHUB_FIXTURE_KEY"}`, base)
+	catalog := run("-c", `model_provider="gateway"`, "-c", gatewayProvider, "debug", "models")
+	require.Contains(t, catalog, "AxonHub catalog "+model)
+	require.Positive(t, catalogs.Load())
 	first := run("exec", "--skip-git-repo-check", "--json", "search-gateway-fixture")
 	require.Contains(t, first, "gateway-answer-2")
 	threadID := func(output string) string {

@@ -631,6 +631,11 @@ func convertWebSearchToTool(src llm.Tool) Tool {
 		return tool
 	}
 
+	tool.ExternalWebAccess = src.WebSearch.ExternalWebAccess
+	tool.IndexedWebAccess = src.WebSearch.IndexedWebAccess
+	tool.SearchContextSize = src.WebSearch.SearchContextSize
+	tool.SearchContentTypes = append([]string(nil), src.WebSearch.SearchContentTypes...)
+
 	if len(src.WebSearch.AllowedDomains) > 0 || len(src.WebSearch.BlockedDomains) > 0 {
 		tool.Filters = &WebSearchFilters{
 			AllowedDomains: append([]string(nil), src.WebSearch.AllowedDomains...),

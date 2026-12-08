@@ -444,7 +444,8 @@ func TestConvertGeminiToLLMRequest_ResponseFormat(t *testing.T) {
 					},
 				},
 				GenerationConfig: &GenerationConfig{
-					ResponseSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string"},"age":{"type":"integer"}}}`),
+					ResponseJsonSchema: json.RawMessage("null"),
+					ResponseSchema:     json.RawMessage(`{"type":"object","properties":{"name":{"type":"string"},"age":{"type":"integer"}}}`),
 				},
 			},
 			validate: func(t *testing.T, result *llm.Request) {

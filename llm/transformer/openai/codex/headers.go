@@ -14,17 +14,18 @@ import (
 )
 
 const (
-	SessionHeader         = "Session_id"
-	SessionHeaderHyphen   = "Session-Id"
-	TurnMetadataHeader    = "X-Codex-Turn-Metadata"
-	TurnStateHeader       = "X-Codex-Turn-State"
-	WindowIDHeader        = "X-Codex-Window-Id"
-	ClientRequestIDHeader = "X-Client-Request-Id"
-	BetaFeaturesHeader    = "X-Codex-Beta-Features"
-	RoutingHintHeader     = "X-Codex-Routing-Hint"
-	ThreadIDHeader        = "Thread-Id"
-	MemgenRequestHeader   = "X-Openai-Memgen-Request"
-	ExcludeHeader         = "X-Codex-Exclude"
+	SessionHeader             = "Session_id"
+	SessionHeaderHyphen       = "Session-Id"
+	TurnMetadataHeader        = "X-Codex-Turn-Metadata"
+	TurnStateHeader           = "X-Codex-Turn-State"
+	WindowIDHeader            = "X-Codex-Window-Id"
+	ClientRequestIDHeader     = "X-Client-Request-Id"
+	BetaFeaturesHeader        = "X-Codex-Beta-Features"
+	RoutingHintHeader         = "X-Codex-Routing-Hint"
+	ThreadIDHeader            = "Thread-Id"
+	MemgenRequestHeader       = "X-Openai-Memgen-Request"
+	ExcludeHeader             = "X-Codex-Exclude"
+	ExcludeStreamFieldsHeader = "X-Codex-Exclude-Stream-Fields"
 	// ResponsesLiteHeader uses the canonical spelling ("Openai"): Go's
 	// http.Header canonicalizes keys, so lookups match regardless of case, and
 	// the wire name is case-insensitive per RFC 9110.

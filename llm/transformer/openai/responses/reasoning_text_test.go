@@ -13,6 +13,7 @@ func TestReasoningContentFallbackAcrossConversions(t *testing.T) {
 		summary []ReasoningSummary
 		want    string
 	}{
+		{name: "separate summary paragraphs", summary: []ReasoningSummary{{Text: "one"}, {}, {Text: "two"}}, want: "one\n\ntwo"},
 		{name: "content only", want: "first second"},
 		{name: "empty summary", summary: []ReasoningSummary{{Type: "summary_text"}}, want: "first second"},
 		{name: "summary takes precedence", summary: []ReasoningSummary{{Type: "summary_text", Text: "summary"}}, want: "summary"},

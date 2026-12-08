@@ -290,6 +290,10 @@ func FilterGoogleNativeTools(tools []Tool) []Tool {
 }
 
 type WebSearch struct {
+	ExternalWebAccess  *bool    `json:"external_web_access,omitempty"`
+	IndexedWebAccess   *bool    `json:"indexed_web_access,omitempty"`
+	SearchContextSize  string   `json:"search_context_size,omitempty"`
+	SearchContentTypes []string `json:"search_content_types,omitempty"`
 	// AnthropicType preserves the native search version on Messages round trips.
 	AnthropicType string `json:"anthropic_type,omitempty"`
 	// Version is the provider-native web search tool version, for example

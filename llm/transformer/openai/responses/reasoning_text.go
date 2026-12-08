@@ -7,6 +7,12 @@ import "strings"
 func reasoningItemText(item Item) string {
 	var text strings.Builder
 	for _, summary := range item.Summary {
+		if summary.Text == "" {
+			continue
+		}
+		if text.Len() > 0 {
+			text.WriteString("\n\n")
+		}
 		text.WriteString(summary.Text)
 	}
 	if text.Len() == 0 && item.Content != nil {
