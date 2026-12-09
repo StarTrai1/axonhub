@@ -1374,6 +1374,9 @@ func TestCopilotStreamReadsEachSourceEventOnce(t *testing.T) {
 	}
 	require.NoError(t, output.Err())
 	require.Len(t, events, 3)
+	for _, event := range events {
+		require.Equal(t, "chat.completion.chunk", event.Object)
+	}
 	require.Equal(t, 3, source.reads)
 	require.Equal(t, "V+l5Rhje", lo.FromPtr(events[1].Choices[0].Delta.ReasoningSignature))
 	require.Equal(t, "{}", events[1].Choices[0].Delta.ToolCalls[0].Function.Arguments)

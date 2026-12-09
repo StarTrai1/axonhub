@@ -1,9 +1,13 @@
 package gemini
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/tidwall/gjson"
 
 	"github.com/looplj/axonhub/llm"
 )
@@ -28,6 +32,44 @@ func geminiPromptBlockError(response *GenerateContentResponse) *llm.ResponseErro
 	}}
 }
 
+// Compatible relays may wrap a Google failure in response.error or a
+// singleton array. Only inspect the alternate envelopes on the error/empty path.
+func decodeGenerationResponse(data []byte, response *GenerateContentResponse) error {
+	err := json.Unmarshal(data, response)
+	if len(response.Candidates) != 0 || !bytes.Contains(data, []byte(`"error"`)) {
+		return err
+	}
+	if !json.Valid(data) {
+		return err
+	}
+	root := gjson.ParseBytes(data)
+	if root.IsArray() {
+		items := root.Array()
+		if len(items) != 1 {
+			return err
+		}
+		root = items[0]
+	}
+	detail := root.Get("error")
+	if !detail.IsObject() {
+		if root.Get("response.candidates.0").Exists() {
+			return err
+		}
+		detail = root.Get("response.error")
+	}
+	if !detail.IsObject() {
+		return err
+	}
+	code, _ := strconv.Atoi(detail.Get("code").String())
+	if code < 400 || code > 599 {
+		if alternate, e := strconv.Atoi(detail.Get("status_code").String()); e == nil && alternate >= 400 && alternate <= 599 {
+			code = alternate
+		}
+	}
+	response.Error = &ErrorDetail{Code: code, Status: detail.Get("status").String(), Message: detail.Get("message").String()}
+	return nil
+}
+
 // geminiInBandError classifies an explicit Google error envelope.
 func geminiInBandError(detail *ErrorDetail) *llm.ResponseError {
 	if detail == nil {
@@ -39,7 +81,14 @@ func geminiInBandError(detail *ErrorDetail) *llm.ResponseError {
 	}
 	status := detail.Code
 	if status < http.StatusBadRequest || status > 599 {
-		status = llm.InferResponseErrorStatusCode(code, detail.Status, detail.Message)
+		switch detail.Status {
+		case "UNAVAILABLE":
+			status = http.StatusServiceUnavailable
+		case "INTERNAL":
+			status = http.StatusInternalServerError
+		default:
+			status = llm.InferResponseErrorStatusCode(code, detail.Status, detail.Message)
+		}
 		if status == 0 {
 			status = http.StatusBadGateway
 		}

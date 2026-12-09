@@ -173,8 +173,11 @@ func TestCodexCLICompatibility(t *testing.T) {
 		require.NoError(t, err, string(out))
 		return string(out)
 	}
-	gatewayProvider := fmt.Sprintf(`model_providers.gateway={name="AxonHub",base_url=%q,env_key="AXONHUB_FIXTURE_KEY"}`, base)
-	catalog := run("-c", `model_provider="gateway"`, "-c", gatewayProvider, "debug", "models")
+	gatewayConfig := strings.Replace(config, `model_provider="openai"`, `model_provider="gateway"`, 1) +
+		fmt.Sprintf("\n[model_providers.gateway]\nname=\"AxonHub\"\nbase_url=%q\nenv_key=\"AXONHUB_FIXTURE_KEY\"\n", base)
+	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte(gatewayConfig), 0o600))
+	catalog := run("debug", "models")
+	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600))
 	require.Contains(t, catalog, "AxonHub catalog "+model)
 	require.Positive(t, catalogs.Load())
 	first := run("exec", "--skip-git-repo-check", "--json", "search-gateway-fixture")

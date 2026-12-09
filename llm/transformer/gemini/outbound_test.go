@@ -977,3 +977,26 @@ func TestClearFunctionIDsForVertexAI(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(jsonBytes), "\"id\":")
 }
+
+func TestWrappedGenerationErrors(t *testing.T) {
+	tr := &OutboundTransformer{}
+	for _, tc := range []struct {
+		data   string
+		status int
+	}{
+		{`{"response":{"error":{"status_code":"429","message":"quota"}}}`, 429},
+		{`[{"error":{"code":14,"status":"UNAVAILABLE","message":"busy"}}]`, 503},
+	} {
+		for _, stream := range []bool{false, true} {
+			var err error
+			if stream {
+				_, err = tr.TransformStreamChunk(t.Context(), &httpclient.StreamEvent{Data: []byte(tc.data)})
+			} else {
+				_, err = tr.TransformResponse(t.Context(), &httpclient.Response{StatusCode: 200, Body: []byte(tc.data)})
+			}
+			var failure *llm.ResponseError
+			require.ErrorAs(t, err, &failure)
+			require.Equal(t, tc.status, failure.StatusCode)
+		}
+	}
+}

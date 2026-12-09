@@ -329,7 +329,7 @@ func (t *OutboundTransformer) TransformResponse(ctx context.Context, httpResp *h
 	}
 
 	var geminiResp GenerateContentResponse
-	if err := json.Unmarshal(httpResp.Body, &geminiResp); err != nil {
+	if err := decodeGenerationResponse(httpResp.Body, &geminiResp); err != nil {
 		return nil, fmt.Errorf("failed to unmarshal gemini response: %w", err)
 	}
 	if err := geminiInBandError(geminiResp.Error); err != nil {

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 
 	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/auth"
@@ -403,6 +404,19 @@ func (t *OutboundTransformer) TransformStream(ctx context.Context, req *httpclie
 			}
 		}
 
+		// Some Copilot Chat relays omit the chunk discriminator.
+		stream = streams.MapErr(stream, func(event *httpclient.StreamEvent) (*httpclient.StreamEvent, error) {
+			if event == nil || gjson.GetBytes(event.Data, "object").Exists() || !gjson.GetBytes(event.Data, "choices").IsArray() {
+				return event, nil
+			}
+			normalized := *event
+			data, err := sjson.SetBytes(event.Data, "object", "chat.completion.chunk")
+			if err != nil {
+				return nil, err
+			}
+			normalized.Data = data
+			return &normalized, nil
+		})
 		return t.openAITransformer.TransformStream(ctx, req, stream)
 	}
 

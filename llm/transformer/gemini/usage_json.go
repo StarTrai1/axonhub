@@ -43,7 +43,7 @@ func unmarshalStreamResponse(data []byte, previous *UsageMetadata) (GenerateCont
 		usage.CandidatesTokensDetails = nil
 		response.UsageMetadata = &usage
 	}
-	if err := json.Unmarshal(data, &response); err != nil {
+	if err := decodeGenerationResponse(data, &response); err != nil {
 		return GenerateContentResponse{}, err
 	}
 	if previous != nil && response.UsageMetadata != nil {
