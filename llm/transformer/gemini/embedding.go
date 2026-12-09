@@ -183,25 +183,12 @@ func (t *OutboundTransformer) transformEmbeddingRequest(
 // buildEmbeddingURL constructs the embedding API URL for the credential selected by
 // the API key provider, so a Vertex key resolves to its own project and region.
 func (t *OutboundTransformer) buildEmbeddingURL(ctx context.Context, model string, isBatch bool) string {
-	if t.config.EndpointPath != "" {
-		return strings.TrimRight(t.resolveBaseURL(ctx), "/") + t.config.EndpointPath
-	}
-	version := t.config.APIVersion
-	if version == "" {
-		version = DefaultAPIVersion
-	}
-
 	action := "embedContent"
 	if isBatch {
 		action = "batchEmbedContents"
 	}
 
-	// For Vertex AI platform
-	if t.config.PlatformType == PlatformVertex {
-		return vertexModelURL(t.resolveBaseURL(ctx), model, action)
-	}
-
-	return fmt.Sprintf("%s/%s/models/%s:%s", t.resolveBaseURL(ctx), version, model, action)
+	return t.buildModelActionURL(ctx, t.config.APIVersion, model, action)
 }
 
 // transformEmbeddingResponse transforms Gemini embedding HTTP response to unified llm.Response.
