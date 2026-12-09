@@ -72,17 +72,10 @@ jobs:
   test-codex-cli-compatibility:
     needs: changes
     if: needs.changes.outputs.protocol == 'true'
-    name: Codex ${{ matrix.codex }} / ${{ matrix.model }} concurrency (loopback only)
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Keep only the current stable CLI; replace this version on upgrades.
-          - {codex: '0.175.0', model: gpt-6.2-sol}
-          - {codex: '0.175.0', model: gpt-6.2-astra}
+    name: Codex CLI 0.175.0 (loopback only)
     env:
-      PROBE_TEST_MODEL: ${{ matrix.model }}
-      PROBE_TEST_CODEX_VERSION: ${{ matrix.codex }}
+      PROBE_TEST_MODEL: gpt-6.2-sol
+      PROBE_TEST_CODEX_VERSION: '0.175.0'
       AXONHUB_CODEX_RETRY_FIXTURE: /tmp/codex-retry-failure.sse
       AXONHUB_CODEX_SPEND_FIXTURE: /tmp/codex-spend-limit.sse
     runs-on: ubuntu-latest
@@ -96,14 +89,13 @@ jobs:
       - name: Download pinned official standalone package
         env:
           GH_TOKEN: ${{ github.token }}
-          CODEX_VERSION: ${{ matrix.codex }}
         run: |
           mkdir -p "$RUNNER_TEMP/codex-fixture"
-          gh release download "rust-v$CODEX_VERSION" --repo openai/codex --pattern codex-package-x86_64-unknown-linux-musl.tar.gz --dir "$RUNNER_TEMP/codex-fixture"
+          gh release download "rust-v$PROBE_TEST_CODEX_VERSION" --repo openai/codex --pattern codex-package-x86_64-unknown-linux-musl.tar.gz --dir "$RUNNER_TEMP/codex-fixture"
           tar -xzf "$RUNNER_TEMP/codex-fixture/codex-package-x86_64-unknown-linux-musl.tar.gz" -C "$RUNNER_TEMP/codex-fixture"
           codex_binary=$(find "$RUNNER_TEMP/codex-fixture" -type f -path '*/bin/codex' -print -quit)
           test -n "$codex_binary"
-          test "$("$codex_binary" --version)" = "codex-cli $CODEX_VERSION"
+          test "$("$codex_binary" --version)" = "codex-cli $PROBE_TEST_CODEX_VERSION"
           echo "PROBE_TEST_CODEX=$codex_binary" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v7
         with:

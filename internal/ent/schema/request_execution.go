@@ -79,6 +79,12 @@ func (RequestExecution) Fields() []ent.Field {
 			Comment("Raw model reported by the upstream provider response, before client-model rewrite"),
 		//  The format of the request, e.g: openai/chat_completions, claude/messages, openai/response.
 		field.String("format").Immutable().Default("openai/chat_completions"),
+		field.String("requested_service_tier").Optional().Nillable().Immutable().
+			Annotations(entgql.Skip(entgql.SkipWhereInput)).
+			Comment("Service tier identified in the final upstream request"),
+		field.String("reported_service_tier").Optional().Nillable().
+			Annotations(entgql.Skip(entgql.SkipWhereInput)).
+			Comment("Service tier explicitly reported by the provider"),
 		field.String("reasoning_effort").
 			Optional().
 			Nillable().
