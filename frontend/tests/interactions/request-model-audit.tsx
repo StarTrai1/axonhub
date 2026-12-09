@@ -23,6 +23,8 @@ const data: Request[] = scenarios.map((scenario) => {
     createdAt: new Date(), updatedAt: new Date(), format: 'openai/responses',
     executions: { edges: scenario === 'unknown' ? [] : [{ cursor: scenario, node: {
       modelID: 'gpt-6-sol', status,
+      requestedServiceTier: ['processing', 'matched', 'mismatched'].includes(scenario) ? 'fast' : null,
+      reportedServiceTier: scenario === 'matched' ? 'fast' : scenario === 'mismatched' ? 'ultrafast' : null,
       upstreamModelID: scenario === 'mismatched' ? 'gpt-6-luna' : 'gpt-6-sol',
       format: 'openai/responses',
     } }] },

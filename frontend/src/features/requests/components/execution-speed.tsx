@@ -25,11 +25,14 @@ export function ExecutionSpeed({ execution, latest = false }: { execution?: Tier
   });
   const symbol = (tier: string, confirmed: boolean) =>
     isAccelerated(tier) ? (
-      <Zap aria-hidden='true' className={cn(
-        'size-3.5 shrink-0',
-        tier === 'fast' ? 'text-amber-700 dark:text-amber-400' : 'text-violet-600 dark:text-violet-400',
-        confirmed && 'fill-current'
-      )} />
+      <Zap
+        aria-hidden='true'
+        className={cn(
+          'size-3.5 shrink-0',
+          tier === 'fast' ? 'text-amber-700 dark:text-amber-400' : 'text-violet-600 dark:text-violet-400',
+          confirmed && 'fill-current'
+        )}
+      />
     ) : (
       <span className='text-muted-foreground text-[10px]'>{label(tier)}</span>
     );
@@ -37,8 +40,13 @@ export function ExecutionSpeed({ execution, latest = false }: { execution?: Tier
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span role='img' tabIndex={0} aria-label={description}
-          className='inline-flex h-5 shrink-0 cursor-help items-center gap-0.5 rounded-sm focus-visible:outline-ring focus-visible:outline-2'>
+        <span
+          role='img'
+          tabIndex={0}
+          data-testid='execution-speed'
+          aria-label={description}
+          className='inline-flex h-5 shrink-0 cursor-help items-center gap-0.5 rounded-sm focus-visible:outline-ring focus-visible:outline-2'
+        >
           {requested && requested !== reported && symbol(requested, false)}
           {requested && reported && requested !== reported && <ArrowRight aria-hidden='true' className='text-muted-foreground size-3' />}
           {reported && symbol(reported, true)}

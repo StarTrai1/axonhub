@@ -53,3 +53,19 @@ test('request model cells render every audit and lifecycle state without crashin
   }
   expect(errors).toEqual([]);
 });
+
+for (const theme of ['light', 'dark']) {
+  test(`execution speed shows requested and confirmed tiers in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.route('**/admin/graphql', (route) => route.abort());
+    await page.goto(`/tests/interactions/request-model-audit.html?theme=${theme}`);
+    const speed = (row: string) => page.getByTestId(`request-${row}`).getByTestId('execution-speed');
+    await expect(speed('unknown')).toHaveCount(0);
+    await expect(speed('processing').locator('svg')).not.toHaveClass(/fill-current/);
+    await expect(speed('matched').locator('svg')).toHaveClass(/fill-current/);
+    await expect(speed('mismatched').locator('svg.lucide-zap')).toHaveCount(2);
+    await speed('mismatched').focus();
+    await expect(page.getByRole('tooltip')).toContainText(/Fast.*Ultrafast/);
+    await page.keyboard.press('Escape');
+    await page.locator('table').screenshot({ path: testInfo.outputPath(`codex-execution-speed-${theme}.png`) });
+  });
+}
