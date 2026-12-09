@@ -4060,6 +4060,16 @@ func (_q *RequestExecutionQuery) collectField(ctx context.Context, oneNode bool,
 				selectedFields = append(selectedFields, requestexecution.FieldFormat)
 				fieldSeen[requestexecution.FieldFormat] = struct{}{}
 			}
+		case "requestedServiceTier":
+			if _, ok := fieldSeen[requestexecution.FieldRequestedServiceTier]; !ok {
+				selectedFields = append(selectedFields, requestexecution.FieldRequestedServiceTier)
+				fieldSeen[requestexecution.FieldRequestedServiceTier] = struct{}{}
+			}
+		case "reportedServiceTier":
+			if _, ok := fieldSeen[requestexecution.FieldReportedServiceTier]; !ok {
+				selectedFields = append(selectedFields, requestexecution.FieldReportedServiceTier)
+				fieldSeen[requestexecution.FieldReportedServiceTier] = struct{}{}
+			}
 		case "reasoningEffort":
 			if _, ok := fieldSeen[requestexecution.FieldReasoningEffort]; !ok {
 				selectedFields = append(selectedFields, requestexecution.FieldReasoningEffort)

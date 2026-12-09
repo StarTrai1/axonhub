@@ -78,6 +78,26 @@ func (_u *RequestExecutionUpdate) ClearUpstreamModelID() *RequestExecutionUpdate
 	return _u
 }
 
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (_u *RequestExecutionUpdate) SetReportedServiceTier(v string) *RequestExecutionUpdate {
+	_u.mutation.SetReportedServiceTier(v)
+	return _u
+}
+
+// SetNillableReportedServiceTier sets the "reported_service_tier" field if the given value is not nil.
+func (_u *RequestExecutionUpdate) SetNillableReportedServiceTier(v *string) *RequestExecutionUpdate {
+	if v != nil {
+		_u.SetReportedServiceTier(*v)
+	}
+	return _u
+}
+
+// ClearReportedServiceTier clears the value of the "reported_service_tier" field.
+func (_u *RequestExecutionUpdate) ClearReportedServiceTier() *RequestExecutionUpdate {
+	_u.mutation.ClearReportedServiceTier()
+	return _u
+}
+
 // SetRequestBodyChunked sets the "request_body_chunked" field.
 func (_u *RequestExecutionUpdate) SetRequestBodyChunked(v bool) *RequestExecutionUpdate {
 	_u.mutation.SetRequestBodyChunked(v)
@@ -471,6 +491,15 @@ func (_u *RequestExecutionUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if _u.mutation.UpstreamModelIDCleared() {
 		_spec.ClearField(requestexecution.FieldUpstreamModelID, field.TypeString)
 	}
+	if _u.mutation.RequestedServiceTierCleared() {
+		_spec.ClearField(requestexecution.FieldRequestedServiceTier, field.TypeString)
+	}
+	if value, ok := _u.mutation.ReportedServiceTier(); ok {
+		_spec.SetField(requestexecution.FieldReportedServiceTier, field.TypeString, value)
+	}
+	if _u.mutation.ReportedServiceTierCleared() {
+		_spec.ClearField(requestexecution.FieldReportedServiceTier, field.TypeString)
+	}
 	if _u.mutation.ReasoningEffortCleared() {
 		_spec.ClearField(requestexecution.FieldReasoningEffort, field.TypeString)
 	}
@@ -688,6 +717,26 @@ func (_u *RequestExecutionUpdateOne) SetNillableUpstreamModelID(v *string) *Requ
 // ClearUpstreamModelID clears the value of the "upstream_model_id" field.
 func (_u *RequestExecutionUpdateOne) ClearUpstreamModelID() *RequestExecutionUpdateOne {
 	_u.mutation.ClearUpstreamModelID()
+	return _u
+}
+
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (_u *RequestExecutionUpdateOne) SetReportedServiceTier(v string) *RequestExecutionUpdateOne {
+	_u.mutation.SetReportedServiceTier(v)
+	return _u
+}
+
+// SetNillableReportedServiceTier sets the "reported_service_tier" field if the given value is not nil.
+func (_u *RequestExecutionUpdateOne) SetNillableReportedServiceTier(v *string) *RequestExecutionUpdateOne {
+	if v != nil {
+		_u.SetReportedServiceTier(*v)
+	}
+	return _u
+}
+
+// ClearReportedServiceTier clears the value of the "reported_service_tier" field.
+func (_u *RequestExecutionUpdateOne) ClearReportedServiceTier() *RequestExecutionUpdateOne {
+	_u.mutation.ClearReportedServiceTier()
 	return _u
 }
 
@@ -1113,6 +1162,15 @@ func (_u *RequestExecutionUpdateOne) sqlSave(ctx context.Context) (_node *Reques
 	}
 	if _u.mutation.UpstreamModelIDCleared() {
 		_spec.ClearField(requestexecution.FieldUpstreamModelID, field.TypeString)
+	}
+	if _u.mutation.RequestedServiceTierCleared() {
+		_spec.ClearField(requestexecution.FieldRequestedServiceTier, field.TypeString)
+	}
+	if value, ok := _u.mutation.ReportedServiceTier(); ok {
+		_spec.SetField(requestexecution.FieldReportedServiceTier, field.TypeString, value)
+	}
+	if _u.mutation.ReportedServiceTierCleared() {
+		_spec.ClearField(requestexecution.FieldReportedServiceTier, field.TypeString)
 	}
 	if _u.mutation.ReasoningEffortCleared() {
 		_spec.ClearField(requestexecution.FieldReasoningEffort, field.TypeString)

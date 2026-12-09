@@ -583,6 +583,9 @@ export const OAUTH_CREDENTIAL_REF = '__oauth__';
 
 // Channel
 export const channelSchema = z.object({
+  executions: z.object({
+    edges: z.array(z.object({ node: z.object({ requestedServiceTier: z.string().nullish(), reportedServiceTier: z.string().nullish() }).nullish() })),
+  }).nullish(),
   id: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),

@@ -4613,6 +4613,14 @@ type RequestExecution implements Node {
   upstreamModelID: String
   format: String!
   """
+  Service tier identified in the final upstream request
+  """
+  requestedServiceTier: String
+  """
+  Service tier explicitly reported by the provider
+  """
+  reportedServiceTier: String
+  """
   Final reasoning effort sent to the upstream provider
   """
   reasoningEffort: String

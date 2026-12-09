@@ -39,6 +39,10 @@ const (
 	FieldUpstreamModelID = "upstream_model_id"
 	// FieldFormat holds the string denoting the format field in the database.
 	FieldFormat = "format"
+	// FieldRequestedServiceTier holds the string denoting the requested_service_tier field in the database.
+	FieldRequestedServiceTier = "requested_service_tier"
+	// FieldReportedServiceTier holds the string denoting the reported_service_tier field in the database.
+	FieldReportedServiceTier = "reported_service_tier"
 	// FieldReasoningEffort holds the string denoting the reasoning_effort field in the database.
 	FieldReasoningEffort = "reasoning_effort"
 	// FieldChannelAPIKeySuffix holds the string denoting the channel_api_key_suffix field in the database.
@@ -127,6 +131,8 @@ var Columns = []string{
 	FieldModelID,
 	FieldUpstreamModelID,
 	FieldFormat,
+	FieldRequestedServiceTier,
+	FieldReportedServiceTier,
 	FieldReasoningEffort,
 	FieldChannelAPIKeySuffix,
 	FieldRequestBody,
@@ -266,6 +272,16 @@ func ByUpstreamModelID(opts ...sql.OrderTermOption) OrderOption {
 // ByFormat orders the results by the format field.
 func ByFormat(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFormat, opts...).ToFunc()
+}
+
+// ByRequestedServiceTier orders the results by the requested_service_tier field.
+func ByRequestedServiceTier(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRequestedServiceTier, opts...).ToFunc()
+}
+
+// ByReportedServiceTier orders the results by the reported_service_tier field.
+func ByReportedServiceTier(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldReportedServiceTier, opts...).ToFunc()
 }
 
 // ByReasoningEffort orders the results by the reasoning_effort field.

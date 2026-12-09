@@ -130,7 +130,7 @@ server:
 
 Codex 0.172.0 uses `compaction_trigger` on `/codex/responses` for native V2 compaction. Clients that request a standalone compaction can use `/codex/responses/compact`. History notes require a separate service. Fast and Ultrafast controls follow the model catalog and the eligible inference channels. For GIF generation, enable `features.image_generation_animation` and select a channel that supports the requested output.
 
-Compatibility CI runs the official Codex CLI 0.175.0 with both `gpt-6.2-sol` and `gpt-6.2-astra`, covering PAT authentication, standalone search, and session resume. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
+Compatibility CI runs the official Codex CLI 0.175.0 with `gpt-6.2-sol`, covering PAT authentication, standalone search, and session resume. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
 
 In Codex 0.175.0, configure custom provider tables in `config.toml`. The CLI deprecates `-c` and still accepts the legacy `model_provider` selector used above. Monthly spend reads are optional and require a separately configured provider `usage_url` that returns the current user’s monthly USD usage. Leave it unset for the AxonHub PAT configuration above. For Codex request diagnostics, set AxonHub’s `server.trace.request_header` to `X-Request-Id` to expose the gateway-generated ID under the header preferred by the CLI.
 

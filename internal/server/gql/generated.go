@@ -1935,11 +1935,13 @@ type ComplexityRoot struct {
 		PassThroughApplied         func(childComplexity int) int
 		ProjectID                  func(childComplexity int) int
 		ReasoningEffort            func(childComplexity int) int
+		ReportedServiceTier        func(childComplexity int) int
 		Request                    func(childComplexity int) int
 		RequestBody                func(childComplexity int) int
 		RequestHeaders             func(childComplexity int) int
 		RequestID                  func(childComplexity int) int
 		RequestURL                 func(childComplexity int) int
+		RequestedServiceTier       func(childComplexity int) int
 		ResponseBody               func(childComplexity int) int
 		ResponseChunks             func(childComplexity int) int
 		ResponseHeaders            func(childComplexity int) int
@@ -11568,6 +11570,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RequestExecution.ReasoningEffort(childComplexity), true
+	case "RequestExecution.reportedServiceTier":
+		if e.complexity.RequestExecution.ReportedServiceTier == nil {
+			break
+		}
+
+		return e.complexity.RequestExecution.ReportedServiceTier(childComplexity), true
 	case "RequestExecution.request":
 		if e.complexity.RequestExecution.Request == nil {
 			break
@@ -11598,6 +11606,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RequestExecution.RequestURL(childComplexity), true
+	case "RequestExecution.requestedServiceTier":
+		if e.complexity.RequestExecution.RequestedServiceTier == nil {
+			break
+		}
+
+		return e.complexity.RequestExecution.RequestedServiceTier(childComplexity), true
 	case "RequestExecution.responseBody":
 		if e.complexity.RequestExecution.ResponseBody == nil {
 			break
@@ -61982,6 +61996,64 @@ func (ec *executionContext) fieldContext_RequestExecution_format(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _RequestExecution_requestedServiceTier(ctx context.Context, field graphql.CollectedField, obj *ent.RequestExecution) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RequestExecution_requestedServiceTier,
+		func(ctx context.Context) (any, error) {
+			return obj.RequestedServiceTier, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RequestExecution_requestedServiceTier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RequestExecution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RequestExecution_reportedServiceTier(ctx context.Context, field graphql.CollectedField, obj *ent.RequestExecution) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RequestExecution_reportedServiceTier,
+		func(ctx context.Context) (any, error) {
+			return obj.ReportedServiceTier, nil
+		},
+		nil,
+		ec.marshalOString2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RequestExecution_reportedServiceTier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RequestExecution",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _RequestExecution_reasoningEffort(ctx context.Context, field graphql.CollectedField, obj *ent.RequestExecution) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -62848,6 +62920,10 @@ func (ec *executionContext) fieldContext_RequestExecutionEdge_node(_ context.Con
 				return ec.fieldContext_RequestExecution_upstreamModelID(ctx, field)
 			case "format":
 				return ec.fieldContext_RequestExecution_format(ctx, field)
+			case "requestedServiceTier":
+				return ec.fieldContext_RequestExecution_requestedServiceTier(ctx, field)
+			case "reportedServiceTier":
+				return ec.fieldContext_RequestExecution_reportedServiceTier(ctx, field)
 			case "reasoningEffort":
 				return ec.fieldContext_RequestExecution_reasoningEffort(ctx, field)
 			case "channelAPIKeySuffix":
@@ -121038,6 +121114,10 @@ func (ec *executionContext) _RequestExecution(ctx context.Context, sel ast.Selec
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "requestedServiceTier":
+			out.Values[i] = ec._RequestExecution_requestedServiceTier(ctx, field, obj)
+		case "reportedServiceTier":
+			out.Values[i] = ec._RequestExecution_reportedServiceTier(ctx, field, obj)
 		case "reasoningEffort":
 			out.Values[i] = ec._RequestExecution_reasoningEffort(ctx, field, obj)
 		case "channelAPIKeySuffix":

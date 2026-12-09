@@ -165,6 +165,34 @@ func (_c *RequestExecutionCreate) SetNillableFormat(v *string) *RequestExecution
 	return _c
 }
 
+// SetRequestedServiceTier sets the "requested_service_tier" field.
+func (_c *RequestExecutionCreate) SetRequestedServiceTier(v string) *RequestExecutionCreate {
+	_c.mutation.SetRequestedServiceTier(v)
+	return _c
+}
+
+// SetNillableRequestedServiceTier sets the "requested_service_tier" field if the given value is not nil.
+func (_c *RequestExecutionCreate) SetNillableRequestedServiceTier(v *string) *RequestExecutionCreate {
+	if v != nil {
+		_c.SetRequestedServiceTier(*v)
+	}
+	return _c
+}
+
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (_c *RequestExecutionCreate) SetReportedServiceTier(v string) *RequestExecutionCreate {
+	_c.mutation.SetReportedServiceTier(v)
+	return _c
+}
+
+// SetNillableReportedServiceTier sets the "reported_service_tier" field if the given value is not nil.
+func (_c *RequestExecutionCreate) SetNillableReportedServiceTier(v *string) *RequestExecutionCreate {
+	if v != nil {
+		_c.SetReportedServiceTier(*v)
+	}
+	return _c
+}
+
 // SetReasoningEffort sets the "reasoning_effort" field.
 func (_c *RequestExecutionCreate) SetReasoningEffort(v string) *RequestExecutionCreate {
 	_c.mutation.SetReasoningEffort(v)
@@ -556,6 +584,14 @@ func (_c *RequestExecutionCreate) createSpec() (*RequestExecution, *sqlgraph.Cre
 		_spec.SetField(requestexecution.FieldFormat, field.TypeString, value)
 		_node.Format = value
 	}
+	if value, ok := _c.mutation.RequestedServiceTier(); ok {
+		_spec.SetField(requestexecution.FieldRequestedServiceTier, field.TypeString, value)
+		_node.RequestedServiceTier = &value
+	}
+	if value, ok := _c.mutation.ReportedServiceTier(); ok {
+		_spec.SetField(requestexecution.FieldReportedServiceTier, field.TypeString, value)
+		_node.ReportedServiceTier = &value
+	}
 	if value, ok := _c.mutation.ReasoningEffort(); ok {
 		_spec.SetField(requestexecution.FieldReasoningEffort, field.TypeString, value)
 		_node.ReasoningEffort = &value
@@ -788,6 +824,24 @@ func (u *RequestExecutionUpsert) UpdateUpstreamModelID() *RequestExecutionUpsert
 // ClearUpstreamModelID clears the value of the "upstream_model_id" field.
 func (u *RequestExecutionUpsert) ClearUpstreamModelID() *RequestExecutionUpsert {
 	u.SetNull(requestexecution.FieldUpstreamModelID)
+	return u
+}
+
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (u *RequestExecutionUpsert) SetReportedServiceTier(v string) *RequestExecutionUpsert {
+	u.Set(requestexecution.FieldReportedServiceTier, v)
+	return u
+}
+
+// UpdateReportedServiceTier sets the "reported_service_tier" field to the value that was provided on create.
+func (u *RequestExecutionUpsert) UpdateReportedServiceTier() *RequestExecutionUpsert {
+	u.SetExcluded(requestexecution.FieldReportedServiceTier)
+	return u
+}
+
+// ClearReportedServiceTier clears the value of the "reported_service_tier" field.
+func (u *RequestExecutionUpsert) ClearReportedServiceTier() *RequestExecutionUpsert {
+	u.SetNull(requestexecution.FieldReportedServiceTier)
 	return u
 }
 
@@ -1066,6 +1120,9 @@ func (u *RequestExecutionUpsertOne) UpdateNewValues() *RequestExecutionUpsertOne
 		if _, exists := u.create.mutation.Format(); exists {
 			s.SetIgnore(requestexecution.FieldFormat)
 		}
+		if _, exists := u.create.mutation.RequestedServiceTier(); exists {
+			s.SetIgnore(requestexecution.FieldRequestedServiceTier)
+		}
 		if _, exists := u.create.mutation.ReasoningEffort(); exists {
 			s.SetIgnore(requestexecution.FieldReasoningEffort)
 		}
@@ -1162,6 +1219,27 @@ func (u *RequestExecutionUpsertOne) UpdateUpstreamModelID() *RequestExecutionUps
 func (u *RequestExecutionUpsertOne) ClearUpstreamModelID() *RequestExecutionUpsertOne {
 	return u.Update(func(s *RequestExecutionUpsert) {
 		s.ClearUpstreamModelID()
+	})
+}
+
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (u *RequestExecutionUpsertOne) SetReportedServiceTier(v string) *RequestExecutionUpsertOne {
+	return u.Update(func(s *RequestExecutionUpsert) {
+		s.SetReportedServiceTier(v)
+	})
+}
+
+// UpdateReportedServiceTier sets the "reported_service_tier" field to the value that was provided on create.
+func (u *RequestExecutionUpsertOne) UpdateReportedServiceTier() *RequestExecutionUpsertOne {
+	return u.Update(func(s *RequestExecutionUpsert) {
+		s.UpdateReportedServiceTier()
+	})
+}
+
+// ClearReportedServiceTier clears the value of the "reported_service_tier" field.
+func (u *RequestExecutionUpsertOne) ClearReportedServiceTier() *RequestExecutionUpsertOne {
+	return u.Update(func(s *RequestExecutionUpsert) {
+		s.ClearReportedServiceTier()
 	})
 }
 
@@ -1645,6 +1723,9 @@ func (u *RequestExecutionUpsertBulk) UpdateNewValues() *RequestExecutionUpsertBu
 			if _, exists := b.mutation.Format(); exists {
 				s.SetIgnore(requestexecution.FieldFormat)
 			}
+			if _, exists := b.mutation.RequestedServiceTier(); exists {
+				s.SetIgnore(requestexecution.FieldRequestedServiceTier)
+			}
 			if _, exists := b.mutation.ReasoningEffort(); exists {
 				s.SetIgnore(requestexecution.FieldReasoningEffort)
 			}
@@ -1742,6 +1823,27 @@ func (u *RequestExecutionUpsertBulk) UpdateUpstreamModelID() *RequestExecutionUp
 func (u *RequestExecutionUpsertBulk) ClearUpstreamModelID() *RequestExecutionUpsertBulk {
 	return u.Update(func(s *RequestExecutionUpsert) {
 		s.ClearUpstreamModelID()
+	})
+}
+
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (u *RequestExecutionUpsertBulk) SetReportedServiceTier(v string) *RequestExecutionUpsertBulk {
+	return u.Update(func(s *RequestExecutionUpsert) {
+		s.SetReportedServiceTier(v)
+	})
+}
+
+// UpdateReportedServiceTier sets the "reported_service_tier" field to the value that was provided on create.
+func (u *RequestExecutionUpsertBulk) UpdateReportedServiceTier() *RequestExecutionUpsertBulk {
+	return u.Update(func(s *RequestExecutionUpsert) {
+		s.UpdateReportedServiceTier()
+	})
+}
+
+// ClearReportedServiceTier clears the value of the "reported_service_tier" field.
+func (u *RequestExecutionUpsertBulk) ClearReportedServiceTier() *RequestExecutionUpsertBulk {
+	return u.Update(func(s *RequestExecutionUpsert) {
+		s.ClearReportedServiceTier()
 	})
 }
 

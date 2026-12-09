@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { extractNumberID } from '@/lib/utils';
+import { ExecutionSpeed } from '@/features/requests/components/execution-speed';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -151,6 +152,7 @@ export function ChannelsTestHistoryDrawer({ open, onOpenChange, channel }: Props
                           <div className='min-w-0 flex-1 space-y-1'>
                             <div className='flex items-center gap-2'>
                               <span className='font-mono text-sm font-medium'>#{extractNumberID(item.id)}</span>
+                              <ExecutionSpeed execution={item.executions?.edges.find(({ node }) => node?.channel?.id === channel.id)?.node} />
                               <Badge variant='secondary' className={getStatusColor(item.status)}>
                                 {t(`requests.status.${item.status}`)}
                               </Badge>

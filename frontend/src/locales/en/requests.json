@@ -1,4 +1,12 @@
 {
+  "requests.speed.fast": "Fast",
+  "requests.speed.ultrafast": "Ultrafast",
+  "requests.speed.standard": "Standard",
+  "requests.speed.auto": "Auto",
+  "requests.speed.flex": "Flex",
+  "requests.speed.unknown": "Unreported",
+  "requests.speed.evidence": "Requested: {{requested}} · Reported: {{reported}}",
+  "requests.speed.latestEvidence": "Latest execution · Requested: {{requested}} · Reported: {{reported}}",
   "requests.detail.realtimeSession": "Realtime session record",
   "requests.detail.realtimeResponseRecord": "Realtime response record",
   "requests.title": "Request Logs",

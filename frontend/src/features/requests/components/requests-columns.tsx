@@ -31,6 +31,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { ExecutionSpeed } from '@/features/requests/components/execution-speed';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -329,6 +330,7 @@ export function useRequestsColumns(options?: UseRequestsColumnsOptions): ColumnD
           <div className='flex min-w-[160px] flex-col gap-1'>
             {modelLabel}
             <div className='flex items-center gap-1.5'>
+              <ExecutionSpeed execution={executions[0]} />
               {reasoningEffort && (
                 <Badge className='border-sky-200 bg-sky-100 text-sky-800 dark:border-sky-800 dark:bg-sky-900/20 dark:text-sky-300'>
                   {reasoningEffort}

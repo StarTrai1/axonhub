@@ -618,6 +618,8 @@ var schemaGraph = func() *sqlgraph.Schema {
 			requestexecution.FieldModelID:                    {Type: field.TypeString, Column: requestexecution.FieldModelID},
 			requestexecution.FieldUpstreamModelID:            {Type: field.TypeString, Column: requestexecution.FieldUpstreamModelID},
 			requestexecution.FieldFormat:                     {Type: field.TypeString, Column: requestexecution.FieldFormat},
+			requestexecution.FieldRequestedServiceTier:       {Type: field.TypeString, Column: requestexecution.FieldRequestedServiceTier},
+			requestexecution.FieldReportedServiceTier:        {Type: field.TypeString, Column: requestexecution.FieldReportedServiceTier},
 			requestexecution.FieldReasoningEffort:            {Type: field.TypeString, Column: requestexecution.FieldReasoningEffort},
 			requestexecution.FieldChannelAPIKeySuffix:        {Type: field.TypeString, Column: requestexecution.FieldChannelAPIKeySuffix},
 			requestexecution.FieldRequestBody:                {Type: field.TypeJSON, Column: requestexecution.FieldRequestBody},
@@ -4514,6 +4516,16 @@ func (f *RequestExecutionFilter) WhereUpstreamModelID(p entql.StringP) {
 // WhereFormat applies the entql string predicate on the format field.
 func (f *RequestExecutionFilter) WhereFormat(p entql.StringP) {
 	f.Where(p.Field(requestexecution.FieldFormat))
+}
+
+// WhereRequestedServiceTier applies the entql string predicate on the requested_service_tier field.
+func (f *RequestExecutionFilter) WhereRequestedServiceTier(p entql.StringP) {
+	f.Where(p.Field(requestexecution.FieldRequestedServiceTier))
+}
+
+// WhereReportedServiceTier applies the entql string predicate on the reported_service_tier field.
+func (f *RequestExecutionFilter) WhereReportedServiceTier(p entql.StringP) {
+	f.Where(p.Field(requestexecution.FieldReportedServiceTier))
 }
 
 // WhereReasoningEffort applies the entql string predicate on the reasoning_effort field.

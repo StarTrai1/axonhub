@@ -40,6 +40,8 @@ export const requestExecutionSchema = z.object({
   responseStatusCode: z.number().nullable().optional(),
   status: requestExecutionStatusSchema,
   format: z.string().optional(),
+  requestedServiceTier: z.string().nullish(),
+  reportedServiceTier: z.string().nullish(),
   reasoningEffort: z.string().nullable().optional(),
   channelAPIKeySuffix: z.string().nullable().optional(),
   metricsLatencyMs: z.number().nullable().optional(),

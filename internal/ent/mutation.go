@@ -25539,6 +25539,8 @@ type RequestExecutionMutation struct {
 	model_id                          *string
 	upstream_model_id                 *string
 	format                            *string
+	requested_service_tier            *string
+	reported_service_tier             *string
 	reasoning_effort                  *string
 	channel_api_key_suffix            *string
 	request_body                      *objects.JSONRawMessage
@@ -26178,6 +26180,104 @@ func (m *RequestExecutionMutation) OldFormat(ctx context.Context) (v string, err
 // ResetFormat resets all changes to the "format" field.
 func (m *RequestExecutionMutation) ResetFormat() {
 	m.format = nil
+}
+
+// SetRequestedServiceTier sets the "requested_service_tier" field.
+func (m *RequestExecutionMutation) SetRequestedServiceTier(s string) {
+	m.requested_service_tier = &s
+}
+
+// RequestedServiceTier returns the value of the "requested_service_tier" field in the mutation.
+func (m *RequestExecutionMutation) RequestedServiceTier() (r string, exists bool) {
+	v := m.requested_service_tier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRequestedServiceTier returns the old "requested_service_tier" field's value of the RequestExecution entity.
+// If the RequestExecution object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestExecutionMutation) OldRequestedServiceTier(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRequestedServiceTier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRequestedServiceTier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRequestedServiceTier: %w", err)
+	}
+	return oldValue.RequestedServiceTier, nil
+}
+
+// ClearRequestedServiceTier clears the value of the "requested_service_tier" field.
+func (m *RequestExecutionMutation) ClearRequestedServiceTier() {
+	m.requested_service_tier = nil
+	m.clearedFields[requestexecution.FieldRequestedServiceTier] = struct{}{}
+}
+
+// RequestedServiceTierCleared returns if the "requested_service_tier" field was cleared in this mutation.
+func (m *RequestExecutionMutation) RequestedServiceTierCleared() bool {
+	_, ok := m.clearedFields[requestexecution.FieldRequestedServiceTier]
+	return ok
+}
+
+// ResetRequestedServiceTier resets all changes to the "requested_service_tier" field.
+func (m *RequestExecutionMutation) ResetRequestedServiceTier() {
+	m.requested_service_tier = nil
+	delete(m.clearedFields, requestexecution.FieldRequestedServiceTier)
+}
+
+// SetReportedServiceTier sets the "reported_service_tier" field.
+func (m *RequestExecutionMutation) SetReportedServiceTier(s string) {
+	m.reported_service_tier = &s
+}
+
+// ReportedServiceTier returns the value of the "reported_service_tier" field in the mutation.
+func (m *RequestExecutionMutation) ReportedServiceTier() (r string, exists bool) {
+	v := m.reported_service_tier
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReportedServiceTier returns the old "reported_service_tier" field's value of the RequestExecution entity.
+// If the RequestExecution object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RequestExecutionMutation) OldReportedServiceTier(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReportedServiceTier is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReportedServiceTier requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReportedServiceTier: %w", err)
+	}
+	return oldValue.ReportedServiceTier, nil
+}
+
+// ClearReportedServiceTier clears the value of the "reported_service_tier" field.
+func (m *RequestExecutionMutation) ClearReportedServiceTier() {
+	m.reported_service_tier = nil
+	m.clearedFields[requestexecution.FieldReportedServiceTier] = struct{}{}
+}
+
+// ReportedServiceTierCleared returns if the "reported_service_tier" field was cleared in this mutation.
+func (m *RequestExecutionMutation) ReportedServiceTierCleared() bool {
+	_, ok := m.clearedFields[requestexecution.FieldReportedServiceTier]
+	return ok
+}
+
+// ResetReportedServiceTier resets all changes to the "reported_service_tier" field.
+func (m *RequestExecutionMutation) ResetReportedServiceTier() {
+	m.reported_service_tier = nil
+	delete(m.clearedFields, requestexecution.FieldReportedServiceTier)
 }
 
 // SetReasoningEffort sets the "reasoning_effort" field.
@@ -27280,7 +27380,7 @@ func (m *RequestExecutionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RequestExecutionMutation) Fields() []string {
-	fields := make([]string, 0, 28)
+	fields := make([]string, 0, 30)
 	if m.created_at != nil {
 		fields = append(fields, requestexecution.FieldCreatedAt)
 	}
@@ -27313,6 +27413,12 @@ func (m *RequestExecutionMutation) Fields() []string {
 	}
 	if m.format != nil {
 		fields = append(fields, requestexecution.FieldFormat)
+	}
+	if m.requested_service_tier != nil {
+		fields = append(fields, requestexecution.FieldRequestedServiceTier)
+	}
+	if m.reported_service_tier != nil {
+		fields = append(fields, requestexecution.FieldReportedServiceTier)
 	}
 	if m.reasoning_effort != nil {
 		fields = append(fields, requestexecution.FieldReasoningEffort)
@@ -27395,6 +27501,10 @@ func (m *RequestExecutionMutation) Field(name string) (ent.Value, bool) {
 		return m.UpstreamModelID()
 	case requestexecution.FieldFormat:
 		return m.Format()
+	case requestexecution.FieldRequestedServiceTier:
+		return m.RequestedServiceTier()
+	case requestexecution.FieldReportedServiceTier:
+		return m.ReportedServiceTier()
 	case requestexecution.FieldReasoningEffort:
 		return m.ReasoningEffort()
 	case requestexecution.FieldChannelAPIKeySuffix:
@@ -27460,6 +27570,10 @@ func (m *RequestExecutionMutation) OldField(ctx context.Context, name string) (e
 		return m.OldUpstreamModelID(ctx)
 	case requestexecution.FieldFormat:
 		return m.OldFormat(ctx)
+	case requestexecution.FieldRequestedServiceTier:
+		return m.OldRequestedServiceTier(ctx)
+	case requestexecution.FieldReportedServiceTier:
+		return m.OldReportedServiceTier(ctx)
 	case requestexecution.FieldReasoningEffort:
 		return m.OldReasoningEffort(ctx)
 	case requestexecution.FieldChannelAPIKeySuffix:
@@ -27579,6 +27693,20 @@ func (m *RequestExecutionMutation) SetField(name string, value ent.Value) error 
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFormat(v)
+		return nil
+	case requestexecution.FieldRequestedServiceTier:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRequestedServiceTier(v)
+		return nil
+	case requestexecution.FieldReportedServiceTier:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReportedServiceTier(v)
 		return nil
 	case requestexecution.FieldReasoningEffort:
 		v, ok := value.(string)
@@ -27819,6 +27947,12 @@ func (m *RequestExecutionMutation) ClearedFields() []string {
 	if m.FieldCleared(requestexecution.FieldUpstreamModelID) {
 		fields = append(fields, requestexecution.FieldUpstreamModelID)
 	}
+	if m.FieldCleared(requestexecution.FieldRequestedServiceTier) {
+		fields = append(fields, requestexecution.FieldRequestedServiceTier)
+	}
+	if m.FieldCleared(requestexecution.FieldReportedServiceTier) {
+		fields = append(fields, requestexecution.FieldReportedServiceTier)
+	}
 	if m.FieldCleared(requestexecution.FieldReasoningEffort) {
 		fields = append(fields, requestexecution.FieldReasoningEffort)
 	}
@@ -27883,6 +28017,12 @@ func (m *RequestExecutionMutation) ClearField(name string) error {
 		return nil
 	case requestexecution.FieldUpstreamModelID:
 		m.ClearUpstreamModelID()
+		return nil
+	case requestexecution.FieldRequestedServiceTier:
+		m.ClearRequestedServiceTier()
+		return nil
+	case requestexecution.FieldReportedServiceTier:
+		m.ClearReportedServiceTier()
 		return nil
 	case requestexecution.FieldReasoningEffort:
 		m.ClearReasoningEffort()
@@ -27960,6 +28100,12 @@ func (m *RequestExecutionMutation) ResetField(name string) error {
 		return nil
 	case requestexecution.FieldFormat:
 		m.ResetFormat()
+		return nil
+	case requestexecution.FieldRequestedServiceTier:
+		m.ResetRequestedServiceTier()
+		return nil
+	case requestexecution.FieldReportedServiceTier:
+		m.ResetReportedServiceTier()
 		return nil
 	case requestexecution.FieldReasoningEffort:
 		m.ResetReasoningEffort()

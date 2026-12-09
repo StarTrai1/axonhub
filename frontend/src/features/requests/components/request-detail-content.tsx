@@ -10,6 +10,7 @@ import { ensureFreshAccessToken } from '@/lib/auth-session';
 import { appPath } from '@/lib/app-path';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import { extractNumberID } from '@/lib/utils';
+import { ExecutionSpeed } from '@/features/requests/components/execution-speed';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -945,6 +946,7 @@ export function RequestDetailContent({ requestId, projectId, previewRequest, isP
                             <Badge className={getStatusColor(execution.status)} variant='secondary'>
                               {t(`requests.status.${execution.status}`)}
                             </Badge>
+                            <ExecutionSpeed execution={execution} />
                             {execution.passThroughApplied && (
                               <Badge className='border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300'>
                                 {t('requests.passThrough.applied')}

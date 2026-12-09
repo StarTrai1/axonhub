@@ -6,6 +6,7 @@ import { pageInfoSchema } from '@/gql/pagination';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useSelectedProjectId } from '@/stores/projectStore';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useErrorHandler } from '@/hooks/use-error-handler';
 import { mergeChannelSettingsForUpdate } from '../utils/merge';
 import { shouldNotifyChannelQueryError } from './channel-query-error';
@@ -1668,11 +1669,14 @@ function isChannelColumnVisible(columnVisibility: ChannelListColumnVisibility | 
   return columnVisibility?.[columnID] !== false;
 }
 
-export function buildQueryChannelsQuery(columnVisibility?: ChannelListColumnVisibility, options?: { full?: boolean }): string {
+export function buildQueryChannelsQuery(columnVisibility?: ChannelListColumnVisibility, options?: { full?: boolean; showLatestExecution?: boolean }): string {
   const nodeSelection = options?.full
     ? CHANNEL_QUERY_FULL_NODE_SELECTION
     : [
         CHANNEL_QUERY_LIST_NODE_BASE_SELECTION,
+        options?.showLatestExecution
+          ? 'executions(first: 1, orderBy: { field: CREATED_AT, direction: DESC }) { edges { node { requestedServiceTier reportedServiceTier } } }'
+          : '',
         isChannelColumnVisible(columnVisibility, 'health') ? CHANNEL_QUERY_HEALTH_SELECTION : CHANNEL_QUERY_ROUTING_STATUS_SELECTION,
         isChannelColumnVisible(columnVisibility, 'supportedModels') ? CHANNEL_QUERY_SUPPORTED_MODELS_SELECTION : '',
         isChannelColumnVisible(columnVisibility, 'tags') ? CHANNEL_QUERY_TAGS_SELECTION : '',
@@ -1777,7 +1781,8 @@ export function useQueryChannels(
   const { handleError } = useErrorHandler();
   const { t } = useTranslation();
   const { columnVisibility, ...queryInput } = variables ?? {};
-  const query = buildQueryChannelsQuery(columnVisibility);
+  const { hasSystemScope } = usePermissions();
+  const query = buildQueryChannelsQuery(columnVisibility, { showLatestExecution: hasSystemScope('read_requests') });
   const columnVisibilityKey = JSON.stringify(columnVisibility ?? {});
 
   const result = useQuery({

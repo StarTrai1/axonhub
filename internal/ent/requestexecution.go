@@ -44,6 +44,10 @@ type RequestExecution struct {
 	UpstreamModelID string `json:"upstream_model_id,omitempty"`
 	// Format holds the value of the "format" field.
 	Format string `json:"format,omitempty"`
+	// Service tier identified in the final upstream request
+	RequestedServiceTier *string `json:"requested_service_tier,omitempty"`
+	// Service tier explicitly reported by the provider
+	ReportedServiceTier *string `json:"reported_service_tier,omitempty"`
 	// Final reasoning effort sent to the upstream provider
 	ReasoningEffort *string `json:"reasoning_effort,omitempty"`
 	// Last 4 characters of the channel API key used for this execution
@@ -156,7 +160,7 @@ func (*RequestExecution) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case requestexecution.FieldID, requestexecution.FieldProjectID, requestexecution.FieldRequestID, requestexecution.FieldChannelID, requestexecution.FieldChannelAPIKeyIndex, requestexecution.FieldDataStorageID, requestexecution.FieldResponseStatusCode, requestexecution.FieldMetricsLatencyMs, requestexecution.FieldMetricsFirstTokenLatencyMs, requestexecution.FieldMetricsReasoningDurationMs:
 			values[i] = new(sql.NullInt64)
-		case requestexecution.FieldExternalID, requestexecution.FieldModelID, requestexecution.FieldUpstreamModelID, requestexecution.FieldFormat, requestexecution.FieldReasoningEffort, requestexecution.FieldChannelAPIKeySuffix, requestexecution.FieldErrorMessage, requestexecution.FieldStatus, requestexecution.FieldRequestURL:
+		case requestexecution.FieldExternalID, requestexecution.FieldModelID, requestexecution.FieldUpstreamModelID, requestexecution.FieldFormat, requestexecution.FieldRequestedServiceTier, requestexecution.FieldReportedServiceTier, requestexecution.FieldReasoningEffort, requestexecution.FieldChannelAPIKeySuffix, requestexecution.FieldErrorMessage, requestexecution.FieldStatus, requestexecution.FieldRequestURL:
 			values[i] = new(sql.NullString)
 		case requestexecution.FieldCreatedAt, requestexecution.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -247,6 +251,20 @@ func (_m *RequestExecution) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field format", values[i])
 			} else if value.Valid {
 				_m.Format = value.String
+			}
+		case requestexecution.FieldRequestedServiceTier:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field requested_service_tier", values[i])
+			} else if value.Valid {
+				_m.RequestedServiceTier = new(string)
+				*_m.RequestedServiceTier = value.String
+			}
+		case requestexecution.FieldReportedServiceTier:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field reported_service_tier", values[i])
+			} else if value.Valid {
+				_m.ReportedServiceTier = new(string)
+				*_m.ReportedServiceTier = value.String
 			}
 		case requestexecution.FieldReasoningEffort:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -456,6 +474,16 @@ func (_m *RequestExecution) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("format=")
 	builder.WriteString(_m.Format)
+	builder.WriteString(", ")
+	if v := _m.RequestedServiceTier; v != nil {
+		builder.WriteString("requested_service_tier=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.ReportedServiceTier; v != nil {
+		builder.WriteString("reported_service_tier=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	if v := _m.ReasoningEffort; v != nil {
 		builder.WriteString("reasoning_effort=")

@@ -110,6 +110,16 @@ func Format(v string) predicate.RequestExecution {
 	return predicate.RequestExecution(sql.FieldEQ(FieldFormat, v))
 }
 
+// RequestedServiceTier applies equality check predicate on the "requested_service_tier" field. It's identical to RequestedServiceTierEQ.
+func RequestedServiceTier(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldEQ(FieldRequestedServiceTier, v))
+}
+
+// ReportedServiceTier applies equality check predicate on the "reported_service_tier" field. It's identical to ReportedServiceTierEQ.
+func ReportedServiceTier(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldEQ(FieldReportedServiceTier, v))
+}
+
 // ReasoningEffort applies equality check predicate on the "reasoning_effort" field. It's identical to ReasoningEffortEQ.
 func ReasoningEffort(v string) predicate.RequestExecution {
 	return predicate.RequestExecution(sql.FieldEQ(FieldReasoningEffort, v))
@@ -693,6 +703,156 @@ func FormatEqualFold(v string) predicate.RequestExecution {
 // FormatContainsFold applies the ContainsFold predicate on the "format" field.
 func FormatContainsFold(v string) predicate.RequestExecution {
 	return predicate.RequestExecution(sql.FieldContainsFold(FieldFormat, v))
+}
+
+// RequestedServiceTierEQ applies the EQ predicate on the "requested_service_tier" field.
+func RequestedServiceTierEQ(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldEQ(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierNEQ applies the NEQ predicate on the "requested_service_tier" field.
+func RequestedServiceTierNEQ(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldNEQ(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierIn applies the In predicate on the "requested_service_tier" field.
+func RequestedServiceTierIn(vs ...string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldIn(FieldRequestedServiceTier, vs...))
+}
+
+// RequestedServiceTierNotIn applies the NotIn predicate on the "requested_service_tier" field.
+func RequestedServiceTierNotIn(vs ...string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldNotIn(FieldRequestedServiceTier, vs...))
+}
+
+// RequestedServiceTierGT applies the GT predicate on the "requested_service_tier" field.
+func RequestedServiceTierGT(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldGT(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierGTE applies the GTE predicate on the "requested_service_tier" field.
+func RequestedServiceTierGTE(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldGTE(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierLT applies the LT predicate on the "requested_service_tier" field.
+func RequestedServiceTierLT(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldLT(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierLTE applies the LTE predicate on the "requested_service_tier" field.
+func RequestedServiceTierLTE(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldLTE(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierContains applies the Contains predicate on the "requested_service_tier" field.
+func RequestedServiceTierContains(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldContains(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierHasPrefix applies the HasPrefix predicate on the "requested_service_tier" field.
+func RequestedServiceTierHasPrefix(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldHasPrefix(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierHasSuffix applies the HasSuffix predicate on the "requested_service_tier" field.
+func RequestedServiceTierHasSuffix(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldHasSuffix(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierIsNil applies the IsNil predicate on the "requested_service_tier" field.
+func RequestedServiceTierIsNil() predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldIsNull(FieldRequestedServiceTier))
+}
+
+// RequestedServiceTierNotNil applies the NotNil predicate on the "requested_service_tier" field.
+func RequestedServiceTierNotNil() predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldNotNull(FieldRequestedServiceTier))
+}
+
+// RequestedServiceTierEqualFold applies the EqualFold predicate on the "requested_service_tier" field.
+func RequestedServiceTierEqualFold(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldEqualFold(FieldRequestedServiceTier, v))
+}
+
+// RequestedServiceTierContainsFold applies the ContainsFold predicate on the "requested_service_tier" field.
+func RequestedServiceTierContainsFold(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldContainsFold(FieldRequestedServiceTier, v))
+}
+
+// ReportedServiceTierEQ applies the EQ predicate on the "reported_service_tier" field.
+func ReportedServiceTierEQ(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldEQ(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierNEQ applies the NEQ predicate on the "reported_service_tier" field.
+func ReportedServiceTierNEQ(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldNEQ(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierIn applies the In predicate on the "reported_service_tier" field.
+func ReportedServiceTierIn(vs ...string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldIn(FieldReportedServiceTier, vs...))
+}
+
+// ReportedServiceTierNotIn applies the NotIn predicate on the "reported_service_tier" field.
+func ReportedServiceTierNotIn(vs ...string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldNotIn(FieldReportedServiceTier, vs...))
+}
+
+// ReportedServiceTierGT applies the GT predicate on the "reported_service_tier" field.
+func ReportedServiceTierGT(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldGT(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierGTE applies the GTE predicate on the "reported_service_tier" field.
+func ReportedServiceTierGTE(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldGTE(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierLT applies the LT predicate on the "reported_service_tier" field.
+func ReportedServiceTierLT(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldLT(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierLTE applies the LTE predicate on the "reported_service_tier" field.
+func ReportedServiceTierLTE(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldLTE(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierContains applies the Contains predicate on the "reported_service_tier" field.
+func ReportedServiceTierContains(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldContains(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierHasPrefix applies the HasPrefix predicate on the "reported_service_tier" field.
+func ReportedServiceTierHasPrefix(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldHasPrefix(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierHasSuffix applies the HasSuffix predicate on the "reported_service_tier" field.
+func ReportedServiceTierHasSuffix(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldHasSuffix(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierIsNil applies the IsNil predicate on the "reported_service_tier" field.
+func ReportedServiceTierIsNil() predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldIsNull(FieldReportedServiceTier))
+}
+
+// ReportedServiceTierNotNil applies the NotNil predicate on the "reported_service_tier" field.
+func ReportedServiceTierNotNil() predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldNotNull(FieldReportedServiceTier))
+}
+
+// ReportedServiceTierEqualFold applies the EqualFold predicate on the "reported_service_tier" field.
+func ReportedServiceTierEqualFold(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldEqualFold(FieldReportedServiceTier, v))
+}
+
+// ReportedServiceTierContainsFold applies the ContainsFold predicate on the "reported_service_tier" field.
+func ReportedServiceTierContainsFold(v string) predicate.RequestExecution {
+	return predicate.RequestExecution(sql.FieldContainsFold(FieldReportedServiceTier, v))
 }
 
 // ReasoningEffortEQ applies the EQ predicate on the "reasoning_effort" field.

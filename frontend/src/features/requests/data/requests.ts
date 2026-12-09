@@ -79,6 +79,8 @@ function buildRequestsQuery(permissions: { canViewApiKeys: boolean; canViewChann
                   format
                   status
                   reasoningEffort
+                  requestedServiceTier
+                  reportedServiceTier
                   passThroughApplied${executionChannelFields}
                 }
                 cursor
@@ -278,6 +280,8 @@ function buildRequestExecutionsQuery(permissions: { canViewChannels: boolean }) 
                 status
                 format
                 reasoningEffort
+                requestedServiceTier
+                reportedServiceTier
                 stream
                 requestURL
                 passThroughApplied

@@ -1,4 +1,12 @@
 {
+  "requests.speed.fast": "Fast",
+  "requests.speed.ultrafast": "Ultrafast",
+  "requests.speed.standard": "标准",
+  "requests.speed.auto": "自动",
+  "requests.speed.flex": "Flex",
+  "requests.speed.unknown": "未记录",
+  "requests.speed.evidence": "上游请求：{{requested}} · 响应回报：{{reported}}",
+  "requests.speed.latestEvidence": "最近一次执行 · 上游请求：{{requested}} · 响应回报：{{reported}}",
   "requests.detail.realtimeSession": "Realtime 会话记录",
   "requests.detail.realtimeResponseRecord": "Realtime 单次响应记录",
   "requests.title": "请求日志",

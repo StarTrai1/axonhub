@@ -668,6 +668,9 @@ func (s *RequestService) CreateRequestExecution(
 			mut.SetRequestBody(chunked.Manifest).SetRequestBodyChunked(true)
 		}
 
+		if tier := requestedSpeedTier(format, channelRequest.Body); tier != "" {
+			mut.SetRequestedServiceTier(tier)
+		}
 		if reasoningEffort := extractOutboundReasoningEffort(channelRequest, format); reasoningEffort != nil {
 			mut = mut.SetReasoningEffort(*reasoningEffort)
 		}
@@ -1296,6 +1299,9 @@ func (s *RequestService) UpdateRequestExecutionFinalized(
 		}
 	}
 
+	if tier := executionResponseTier(llm.APIFormat(execution.Format), responseBody, chunks); tier != "" {
+		upd.SetReportedServiceTier(tier)
+	}
 	if upstreamModelID != "" {
 		upd = upd.SetUpstreamModelID(upstreamModelID)
 	}
@@ -1419,6 +1425,9 @@ func (s *RequestService) UpdateRequestExecutionStatusWithMetrics(
 	upd := client.RequestExecution.Update().
 		SetStatus(status)
 	// A later status-only update must not clear metadata captured at finalization.
+	if tier := executionResponseTier(llm.APIFormat(execution.Format), nil, chunks); tier != "" {
+		upd.SetReportedServiceTier(tier)
+	}
 	if upstreamModelID != "" {
 		upd = upd.SetUpstreamModelID(upstreamModelID)
 	}
