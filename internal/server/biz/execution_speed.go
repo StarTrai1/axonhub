@@ -1,7 +1,7 @@
 package biz
 
 import (
-	"bytes"
+	"slices"
 
 	"github.com/tidwall/gjson"
 
@@ -72,9 +72,8 @@ func reportedSpeedTier(format llm.APIFormat, body []byte, event bool) string {
 func executionResponseTier(format llm.APIFormat, body any, chunks []*httpclient.StreamEvent) string {
 	// Stream aggregators may synthesize metadata. Prefer the latest raw provider
 	// frame reporting a tier, even when chunk storage is disabled.
-	for i := len(chunks) - 1; i >= 0; i-- {
-		chunk := chunks[i]
-		if chunk == nil || !(bytes.Contains(chunk.Data, []byte(`"service_tier"`)) || bytes.Contains(chunk.Data, []byte(`"speed"`)) || bytes.Contains(chunk.Data, []byte("-fast\"")) || bytes.Contains(chunk.Data, []byte("-ultrafast\""))) {
+	for _, chunk := range slices.Backward(chunks) {
+		if chunk == nil || chunk.IsBinaryAudioChunk() {
 			continue
 		}
 		if tier := reportedSpeedTier(format, chunk.Data, true); tier != "" {
