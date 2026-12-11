@@ -2,6 +2,7 @@ package responses
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/samber/lo"
@@ -291,4 +292,32 @@ func streamWithTestMetadata(req *llm.Request, source streams.Stream[*llm.Respons
 	return streams.MapErr(source, func(resp *llm.Response) (*llm.Response, error) {
 		return responseWithTestMetadata(req, resp), nil
 	})
+}
+
+func TestUniqueBareNamespaceInHistoryAndReplies(t *testing.T) {
+	for _, tt := range []struct {
+		name, local, extra, namespace string
+	}{
+		{name: "sole child", local: "search", namespace: "docs"},
+		{name: "prefixed local name", local: "docs__search", namespace: "docs"},
+		{name: "second namespace", local: "search", extra: `,{"type":"namespace","name":"mail","tools":[{"type":"function","name":"search"}]}`},
+		{name: "top level function", local: "search", extra: `,{"type":"function","name":"search"}`},
+		{name: "top level custom tool", local: "search", extra: `,{"type":"custom","name":"search"}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			body := fmt.Sprintf(`{"model":"test","tools":[{"type":"namespace","name":"docs","tools":[{"type":"function","name":%q}]}%s],"input":[{"type":"function_call","call_id":"call_1","name":%q,"arguments":"{}"},{"type":"function_call_output","call_id":"call_1","output":"ok"}]}`, tt.local, tt.extra, tt.local)
+			inbound := NewInboundTransformer()
+			req, err := inbound.TransformRequest(t.Context(), &httpclient.Request{Body: []byte(body)})
+			require.NoError(t, err)
+			require.Equal(t, flatFunctionName(tt.namespace, tt.local), req.Messages[0].ToolCalls[0].Function.Name)
+			upstream := &llm.Response{Choices: []llm.Choice{{Message: &llm.Message{ToolCalls: []llm.ToolCall{{Type: "function", ID: "id", Function: llm.FunctionCall{Name: tt.local, Arguments: "{}"}}}}}}}
+			wire, err := inbound.TransformResponse(t.Context(), responseWithTestMetadata(req, upstream))
+			require.NoError(t, err)
+			var reply Response
+			require.NoError(t, json.Unmarshal(wire.Body, &reply))
+			require.Len(t, reply.Output, 1)
+			require.Equal(t, tt.namespace, reply.Output[0].Namespace)
+			require.Equal(t, tt.local, reply.Output[0].Name)
+		})
+	}
 }

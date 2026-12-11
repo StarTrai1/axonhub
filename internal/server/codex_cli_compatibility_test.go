@@ -36,7 +36,7 @@ import (
 func TestCodexCLICompatibility(t *testing.T) {
 	binary := os.Getenv("PROBE_TEST_CODEX")
 	if binary == "" {
-		t.Skip("packaged CLI supplied by the hosted compatibility matrix")
+		t.Skip("packaged CLI supplied by the hosted compatibility job")
 	}
 	model := os.Getenv("PROBE_TEST_MODEL")
 	require.NotEmpty(t, model)
@@ -48,7 +48,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/models"):
 			catalogs.Add(1)
-			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"supported_reasoning_levels":[],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":[],"input_modalities":["text","image"],"tool_mode":"direct"}]}`, model, "AxonHub catalog "+model)
+			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"supported_reasoning_levels":[],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":[],"input_modalities":["text","image"],"tool_mode":"direct","model_messages":{"persistent_turn_budget":{"instructions":"Gateway turn budget fixture.","deadline_template":"Finish by {{ deadline }}.","budget_seconds":1800,"refresh_interval_seconds":900}}}]}`, model, "AxonHub catalog "+model)
 		case strings.HasSuffix(r.URL.Path, "/alpha/search"):
 			searches.Add(1)
 			body, err := io.ReadAll(r.Body)
@@ -179,9 +179,18 @@ func TestCodexCLICompatibility(t *testing.T) {
 	catalog := run("debug", "models")
 	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600))
 	require.Contains(t, catalog, "AxonHub catalog "+model)
+	require.Contains(t, catalog, "Gateway turn budget fixture.")
 	require.Positive(t, catalogs.Load())
 	first := run("exec", "--skip-git-repo-check", "--json", "search-gateway-fixture")
-	require.Contains(t, first, "gateway-answer-2")
+	var answer gjson.Result
+	for line := range strings.SplitSeq(first, "\n") {
+		event := gjson.Parse(line)
+		if event.Get("type").String() == "item.completed" && event.Get("item.type").String() == "agent_message" && event.Get("item.text").String() == "gateway-answer-2" {
+			answer = event.Get("item")
+			break
+		}
+	}
+	require.Equal(t, "final_answer", answer.Get("phase").String(), first)
 	threadID := func(output string) string {
 		for line := range strings.SplitSeq(output, "\n") {
 			if gjson.Get(line, "type").String() == "thread.started" {

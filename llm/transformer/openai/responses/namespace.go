@@ -67,12 +67,16 @@ func flattenRequestFunctionNames(src *llm.Request) (*llm.Request, error) {
 		declared[flat] = true
 		tool.Function.Name = flat
 	}
+	bare := declaredBareNamespaces(req.Tools)
 	for i := range req.Messages {
 		req.Messages[i].ToolCalls = slices.Clone(src.Messages[i].ToolCalls)
 		for j := range req.Messages[i].ToolCalls {
 			call := &req.Messages[i].ToolCalls[j]
 			if call.Type != llm.ToolTypeFunction && call.Type != "" {
 				continue
+			}
+			if call.Function.Namespace == "" {
+				call.Function.Namespace = bare[call.Function.Name]
 			}
 			flat, err := register(call.Function.Namespace, call.Function.Name)
 			if err != nil {
@@ -84,7 +88,39 @@ func flattenRequestFunctionNames(src *llm.Request) (*llm.Request, error) {
 	return &req, nil
 }
 
+// declaredBareNamespaces takes the flattened declarations. A bare child name
+// is recoverable only if it identifies exactly one declared namespaced tool.
+func declaredBareNamespaces(tools []llm.Tool) map[string]string {
+	var names map[string]string
+	for _, tool := range tools {
+		if tool.Type != llm.ToolTypeFunction || tool.Function.Namespace == "" {
+			continue
+		}
+		if names == nil {
+			names = make(map[string]string)
+		}
+		local := localFunctionName(tool.Function.Namespace, tool.Function.Name)
+		if _, exists := names[local]; exists {
+			names[local] = ""
+		} else {
+			names[local] = tool.Function.Namespace
+		}
+	}
+	if len(names) > 0 {
+		for _, tool := range tools {
+			// Exact wire names take precedence, including other flattened functions.
+			if tool.Type == llm.ToolTypeFunction {
+				delete(names, tool.Function.Name)
+			} else if tool.ResponseCustomTool != nil {
+				delete(names, tool.ResponseCustomTool.Name)
+			}
+		}
+	}
+	return names
+}
+
 const namespaceMappingMetadataKey = "namespace_mapping"
+const bareNamespaceMetadataKey = "bare_namespace_mapping"
 
 // namespaceMetadata records the inbound identities used to restore Responses output.
 // The mapping is immutable after creation; pipeline transports it as opaque metadata.
@@ -116,6 +152,7 @@ func namespaceMetadata(src *llm.Request) map[string]any {
 	}
 	metadata := maps.Clone(src.TransformerMetadata)
 	delete(metadata, namespaceMappingMetadataKey)
+	delete(metadata, bareNamespaceMetadataKey)
 	delete(metadata, shared.ChatToolAliasesMetadataKey)
 	delete(metadata, shared.ChatToolOriginalsMetadataKey)
 	if len(mapping) > 0 {
@@ -123,6 +160,12 @@ func namespaceMetadata(src *llm.Request) map[string]any {
 			metadata = make(map[string]any)
 		}
 		metadata[namespaceMappingMetadataKey] = mapping
+	}
+	if bare := declaredBareNamespaces(src.Tools); len(bare) > 0 {
+		if metadata == nil {
+			metadata = make(map[string]any)
+		}
+		metadata[bareNamespaceMetadataKey] = bare
 	}
 	if aliases := shared.ResponsesChatToolAliases(src); len(aliases) > 0 {
 		if metadata == nil {
@@ -139,8 +182,8 @@ func namespaceMetadata(src *llm.Request) map[string]any {
 }
 
 // namespaceForName accepts both the original map and its JSON-decoded form.
-func namespaceForName(metadata map[string]any, name string) string {
-	switch mapping := metadata[namespaceMappingMetadataKey].(type) {
+func namespaceForName(metadata map[string]any, key, name string) string {
+	switch mapping := metadata[key].(type) {
 	case map[string]string:
 		return mapping[name]
 	case map[string]any:
@@ -173,7 +216,11 @@ func mapResponseFunctionNames(src *llm.Response, nativeToUnified bool) *llm.Resp
 			} else {
 				if function.Namespace == "" {
 					function.Name = shared.MappedChatToolName(metadata, shared.ChatToolOriginalsMetadataKey, function.Name)
-					function.Namespace = namespaceForName(metadata, function.Name)
+					function.Namespace = namespaceForName(metadata, namespaceMappingMetadataKey, function.Name)
+					if function.Namespace == "" {
+						function.Namespace = namespaceForName(metadata, bareNamespaceMetadataKey, function.Name)
+						function.Name = flatFunctionName(function.Namespace, function.Name)
+					}
 				}
 				function.Name = localFunctionName(function.Namespace, function.Name)
 			}

@@ -686,12 +686,11 @@ func (t *OutboundTransformer) transformResponsesRequest(ctx context.Context, llm
 }
 
 // usesResponsesAPI checks if the model uses the responses API.
-// GPT-5+ (except gpt-5-mini) and Grok models use /responses; everything else uses /chat/completions.
+// Copilot serves MAI, Grok and most GPT-5+ models through /responses.
 func usesResponsesAPI(model string) bool {
 	normalizedModel := strings.ToLower(model)
 
-	// Copilot Grok models do not support /chat/completions.
-	if strings.HasPrefix(normalizedModel, "grok-") {
+	if strings.HasPrefix(normalizedModel, "grok-") || strings.HasPrefix(normalizedModel, "mai-") {
 		return true
 	}
 

@@ -132,9 +132,11 @@ Codex 0.172.0 的原生 V2 压缩通过 `/codex/responses` 发送 `compaction_tr
 
 自定义网关的 HTTPS 基址以 `/codex` 结尾时，客户端可自动发现当前 API 密钥可见的模型。网关分别转发响应字段与流事件字段排除请求头，并保留缓存搜索和索引搜索设置。
 
-兼容性 CI 使用官方 Codex CLI 0.175.0，以 `gpt-6.2-sol` 运行，覆盖 PAT、独立搜索和会话续接。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
+兼容性 CI 使用官方 Codex CLI 0.177.1，以 `gpt-6.2-sol` 运行，覆盖 PAT 认证、独立搜索、会话续接，以及 `codex exec --json` 的 `final_answer` 消息阶段。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
 
-Codex 0.175.0 的自定义提供商表应写入 `config.toml`。CLI 已弃用 `-c`，上例的旧配置项 `model_provider` 仍可使用。月度费用查询是可选功能，需要单独配置能返回当前用户当月美元用量的提供商 `usage_url`。上面的 AxonHub PAT 配置可留空。 要在 Codex 诊断信息中查看网关请求 ID，可将 AxonHub 的 `server.trace.request_header` 设为 `X-Request-Id`，让 CLI 通过首选响应头读取该 ID。
+Codex 0.177.1 可从上游模型目录读取可选的 `model_messages.persistent_turn_budget` 回合时间预算。Responses 流会转发上游的 `safety_buffering_released` 元数据事件，CLI 收到后即可收起缓冲提示。
+
+自 Codex 0.175.0 起，自定义提供商表应写入 `config.toml`。CLI 已弃用 `-c`，上例的旧配置项 `model_provider` 仍可使用。月度费用查询是可选功能，需要单独配置能返回当前用户当月美元用量的提供商 `usage_url`。上面的 AxonHub PAT 配置可留空。 要在 Codex 诊断信息中查看网关请求 ID，可将 AxonHub 的 `server.trace.request_header` 设为 `X-Request-Id`，让 CLI 通过首选响应头读取该 ID。
 
 ### 使用模型配置文件
 AxonHub 的模型配置文件支持将请求模型映射到具体提供商模型：

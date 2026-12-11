@@ -42,3 +42,28 @@ func TestClaudeToolIDsPreserveResultPairingAcrossCollisions(t *testing.T) {
 		})
 	}
 }
+
+func TestMissingClaudeToolIDsPairWithinTheirTurn(t *testing.T) {
+	calls := []*gemini.FunctionCall{{Name: "read"}, {Name: "run"}, {Name: "read", ID: "call_1"}}
+	results := []*gemini.FunctionResponse{{Name: "run"}, {Name: "read", ID: "call_1"}, {Name: "read", ID: "peer.id"}}
+	model, user := &gemini.Content{Role: "model"}, &gemini.Content{Role: "user"}
+	for _, call := range calls {
+		model.Parts = append(model.Parts, &gemini.Part{FunctionCall: call})
+	}
+	for _, result := range results {
+		user.Parts = append(user.Parts, &gemini.Part{FunctionResponse: result})
+	}
+	later := &gemini.FunctionCall{Name: "read"}
+	laterResult := &gemini.FunctionResponse{Name: "read"}
+	contents := []*gemini.Content{model, user, {Role: "model", Parts: []*gemini.Part{{FunctionCall: later}}}, {Role: "user", Parts: []*gemini.Part{{FunctionResponse: laterResult}}}}
+	normalizeClaudeToolIDs(contents)
+	require.Equal(t, "peer_id", calls[0].ID)
+	require.Equal(t, calls[0].ID, results[2].ID)
+	require.Equal(t, "call_1", results[1].ID)
+	require.Equal(t, "call_2", calls[1].ID)
+	require.Equal(t, calls[1].ID, results[0].ID)
+	require.Equal(t, "call_3", later.ID)
+	require.Equal(t, later.ID, laterResult.ID)
+	normalizeClaudeToolIDs(contents)
+	require.Equal(t, "call_3", laterResult.ID)
+}

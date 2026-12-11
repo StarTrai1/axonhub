@@ -169,6 +169,7 @@ func TestResponsesStream_PreservesResponseMetadata(t *testing.T) {
 	require.NoError(t, err)
 
 	metadata := []byte(`{"type":"response.metadata","response_id":"resp-1","metadata":{"guardian":{"item_id":"fc_action","requires_review":false},"future":{"preserve":true}},"headers":{"x-codex-turn-state":"ts-1"}}`)
+	released := []byte(`{"type":"response.metadata","response_id":"resp-1","metadata":{"type":"safety_buffering_released"}}`)
 	created := []byte(`{"type":"response.created","response":{"id":"resp-1","object":"response","created_at":1700000000,"model":"gpt-5","status":"in_progress","output":[]}}`)
 	completed := []byte(`{"type":"response.completed","response":{"id":"resp-1","object":"response","created_at":1700000000,"model":"gpt-5","status":"completed","output":[]}}`)
 
@@ -179,6 +180,7 @@ func TestResponsesStream_PreservesResponseMetadata(t *testing.T) {
 			Headers: http.Header{"X-Codex-Turn-State": []string{"ts-1"}},
 		},
 		{Type: string(StreamEventTypeResponseCreated), Data: created},
+		{Type: string(StreamEventTypeResponseMetadata), Data: released},
 		{Type: string(StreamEventTypeResponseCompleted), Data: completed},
 	}))
 	require.NoError(t, err)
@@ -200,18 +202,18 @@ func TestResponsesStream_PreservesResponseMetadata(t *testing.T) {
 
 	downstream, err := NewInboundTransformer().TransformStream(t.Context(), streams.SliceStream(responses))
 	require.NoError(t, err)
-	var metadataEvent *httpclient.StreamEvent
+	var metadataEvents []*httpclient.StreamEvent
 	for downstream.Next() {
 		event := downstream.Current()
 		if event.Type == string(StreamEventTypeResponseMetadata) {
-			metadataEvent = event
-			break
+			metadataEvents = append(metadataEvents, event)
 		}
 	}
 	require.NoError(t, downstream.Err())
-	require.NotNil(t, metadataEvent)
-	require.JSONEq(t, string(metadata), string(metadataEvent.Data))
-	require.Equal(t, "ts-1", metadataEvent.Headers.Get("X-Codex-Turn-State"))
+	require.Len(t, metadataEvents, 2)
+	require.JSONEq(t, string(metadata), string(metadataEvents[0].Data))
+	require.JSONEq(t, string(released), string(metadataEvents[1].Data))
+	require.Equal(t, "ts-1", metadataEvents[0].Headers.Get("X-Codex-Turn-State"))
 }
 
 func TestOutboundTransformer_TransformStream_IncompleteResponseDoesNotEmitDone(t *testing.T) {

@@ -3187,9 +3187,13 @@ func TestConvertGeminiToLLMRequest_ToolSchemaQuotedIntegers(t *testing.T) {
 	}`
 
 	result, err := convertGeminiToLLMRequest(&GenerateContentRequest{
-		Tools: []*Tool{{FunctionDeclarations: []*FunctionDeclaration{{Name: "update_steps", Parameters: schema}}}},
+		Tools: []*Tool{{FunctionDeclarations: []*FunctionDeclaration{
+			{Name: "update_steps", Parameters: schema},
+			{Name: "update_steps_json", ParametersJsonSchema: schema},
+		}}},
 	})
 	require.NoError(t, err)
-	require.Len(t, result.Tools, 1)
+	require.Len(t, result.Tools, 2)
 	require.JSONEq(t, expected, string(result.Tools[0].Function.Parameters))
+	require.JSONEq(t, expected, string(result.Tools[1].Function.ParametersJsonSchema))
 }

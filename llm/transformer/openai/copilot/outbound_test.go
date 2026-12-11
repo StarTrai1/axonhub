@@ -165,6 +165,8 @@ func TestUsesResponsesAPI(t *testing.T) {
 			model:    "grok-4.6",
 			expected: true,
 		},
+		{name: "MAI Code uses responses API", model: "MAI-Code-1", expected: true},
+		{name: "unrelated model with mai prefix", model: "maia", expected: false},
 		{
 			name:     "grok-4.5 uses responses API",
 			model:    "grok-4.5",
