@@ -4,6 +4,7 @@ import { isCodexSearchModel, codexSearchModelOptions } from './codex-search.ts';
 
 test('search model choices exclude old models and arbitrary aliases', () => {
   const options = codexSearchModelOptions(['gpt-5.5', 'gpt-5.6-sol', 'gpt-7-sol', 'random-model'], 'gpt-6.2-sol');
+  assert.equal(options[0], 'gpt-6.3-astra');
   assert.ok(options.includes('gpt-7-sol'));
   assert.ok(options.includes('gpt-6.2-sol'));
   assert.ok(!options.includes('gpt-5.5'));

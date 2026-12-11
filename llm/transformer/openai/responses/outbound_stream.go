@@ -54,7 +54,7 @@ type responsesOutboundStream struct {
 	doneEmitted       bool
 	steerAccepted     map[string]string
 	steerTerminals    map[string]struct{}
-	steerPassthrough  bool
+	nativePassthrough bool
 	contentCommitted  bool
 }
 
@@ -254,7 +254,7 @@ func (s *responsesOutboundStream) transformStreamChunk(event *httpclient.StreamE
 func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamEvent, streamEvent StreamEvent) error {
 	if streamEvent.Type == "response.interrupt.accepted" || streamEvent.Type == "response.output_item.interrupted" {
 		// Keep the provider's item-discard and terminal semantics through Responses.
-		s.steerPassthrough = true
+		s.nativePassthrough = true
 		s.enqueue(rawResponsesEvent(event.Data, &streamEvent))
 		return nil
 	}
@@ -267,7 +267,7 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 	if streamEvent.Type == "response.steer.accepted" {
 		if streamEvent.Steer != nil && streamEvent.Steer.ID != "" && streamEvent.Steer.PreviousResponseID != "" {
 			s.steerAccepted[streamEvent.Steer.ID] = streamEvent.Steer.PreviousResponseID
-			s.steerPassthrough = true
+			s.nativePassthrough = true
 		}
 		s.enqueue(rawResponsesEvent(event.Data, &streamEvent))
 		return nil
@@ -283,7 +283,15 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 		s.enqueue(rawResponsesEvent(event.Data, &streamEvent))
 		return nil
 	}
-	if s.steerPassthrough {
+	// Forward video calls and the rest of their turn without reducing them
+	// to text or dropping the IDs the client needs to supply the results.
+	if streamEvent.Item != nil && len(streamEvent.Item.rawVideoCall) > 0 {
+		s.nativePassthrough = true
+	}
+	if streamEvent.Response != nil && hasVideoCalls(streamEvent.Response.Output) {
+		s.nativePassthrough = true
+	}
+	if s.nativePassthrough {
 		if streamEvent.Type == StreamEventTypeError {
 			return responseErrorFromStreamEvent(&streamEvent)
 		}

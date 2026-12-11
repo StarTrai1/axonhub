@@ -8,6 +8,7 @@ for (const width of [390, 1280]) {
       requests++;
       if (requests === 1) {
         await route.fulfill({ json: { models: [
+          { slug: 'gpt-6.3-astra', visibility: 'list', service_tiers: [{ id: 'priority' }] },
           { slug: 'gpt-6.2-sol', visibility: 'list', service_tiers: [{ id: 'priority' }, { id: 'ultrafast' }] },
           { slug: 'hidden-fixture', visibility: 'hide' },
         ] } });
@@ -21,7 +22,9 @@ for (const width of [390, 1280]) {
     await expect(check).toBeVisible();
     expect(requests).toBe(0);
     await check.click();
-    await page.getByText('目录返回 2 个模型，1 个可在 Codex 中选择').click();
+    await page.getByText('目录返回 3 个模型，2 个可在 Codex 中选择').click();
+    await expect(page.getByText('gpt-6.3-astra')).toBeVisible();
+    await expect(page.getByText('Fast', { exact: true })).toBeVisible();
     await expect(page.getByText('gpt-6.2-sol')).toBeVisible();
     await expect(page.getByText('Fast · Ultrafast')).toBeVisible();
     await expect(page.getByText('hidden-fixture')).toHaveCount(0);

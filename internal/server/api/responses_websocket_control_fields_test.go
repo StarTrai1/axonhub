@@ -56,7 +56,7 @@ func TestResponsesWebSocketAmbiguousInterruptDoesNotReachUpstream(t *testing.T) 
 }
 
 func TestResponsesWebSocketLaneRecognizesGPT62SpeedAliases(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-astra-fast", "gpt-6.2-astra-ultrafast", "gpt-6.2-sol-fast", "gpt-6.2-sol-ultrafast"} {
+	for _, model := range []string{"gpt-6.3-astra-fast", "gpt-6.2-astra-fast", "gpt-6.2-astra-ultrafast", "gpt-6.2-sol-fast", "gpt-6.2-sol-ultrafast"} {
 		lane := &responsesWebSocketLane{}
 		lane.begin(model)
 		require.True(t, lane.gpt6, model)

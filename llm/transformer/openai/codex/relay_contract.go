@@ -21,7 +21,13 @@ func (t *OutboundTransformer) normalizeResponsesContract(request *httpclient.Req
 	if t == nil || request == nil || !gjson.ValidBytes(request.Body) {
 		return request
 	}
-	if request.RequestType == string(llm.RequestTypeAlphaSearch) || request.RequestType == string(llm.RequestTypeCompact) || request.APIFormat == string(llm.APIFormatOpenAIResponseCompact) {
+	if request.RequestType == string(llm.RequestTypeAlphaSearch) {
+		return request
+	}
+	if request.RequestType == string(llm.RequestTypeCompact) || request.APIFormat == string(llm.APIFormatOpenAIResponseCompact) {
+		if t.isOfficialCodex() && shared.IsGPT63Astra(gjson.GetBytes(request.Body, "model").String()) {
+			return withResponsesContractBody(request, stripOfficialGPT62CacheOptions(request.Body))
+		}
 		return request
 	}
 	body := request.Body
@@ -55,7 +61,7 @@ func stripOfficialGPT62CacheOptions(body []byte) []byte {
 	if base, ok := fastModelBase(model); ok {
 		model = base
 	}
-	if !shared.IsGPT62Model(model) {
+	if !shared.UsesGPT62Contract(model) {
 		return body
 	}
 	body, _ = sjson.DeleteBytes(body, "prompt_cache_options")

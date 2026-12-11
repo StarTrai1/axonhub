@@ -15,7 +15,7 @@ import (
 func TestGPT6ChatSamplingAndPassThrough(t *testing.T) {
 	outbound, err := NewOutboundTransformer("https://example.test/v1", "fake-key")
 	require.NoError(t, err)
-	for _, model := range []string{"gpt-6-sol", "gpt-6-luna", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"} {
 		for _, effort := range []string{"", "none", "minimal", "high"} {
 			t.Run(model+"/"+effort, func(t *testing.T) {
 				body := []byte(fmt.Sprintf(`{"model":%q,"reasoning_effort":%q,"temperature":0.7,"top_p":0.8,"top_logprobs":2,"logprobs":true,"messages":[{"role":"user","content":"hello"}]}`, model, effort))
@@ -42,7 +42,7 @@ func TestGPT6ChatSamplingAndPassThrough(t *testing.T) {
 func TestGPT6ChatToolCallsRequireResponses(t *testing.T) {
 	outbound, err := NewOutboundTransformer("https://example.test/v1", "fake-key")
 	require.NoError(t, err)
-	for _, model := range []string{"gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		t.Run(model, func(t *testing.T) {
 			for _, body := range []string{
 				`{"model":%q,"messages":[{"role":"user","content":"hello"}],"tools":[{"type":"function","function":{"name":"lookup","parameters":{"type":"object"}}}]}`,
@@ -63,7 +63,7 @@ func TestGPT6ChatToolCallsRequireResponses(t *testing.T) {
 func TestGPT6ChatCompletionTokenLimit(t *testing.T) {
 	outbound, err := NewOutboundTransformer("https://example.test/v1", "fake-key")
 	require.NoError(t, err)
-	for _, model := range []string{"gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6-astra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra"} {
 		for _, limits := range []struct {
 			fields string
 			want   int64
@@ -90,7 +90,7 @@ func TestGPT6ChatCompletionTokenLimit(t *testing.T) {
 func TestGPT62ChatMigratesLegacyCacheRetention(t *testing.T) {
 	outbound, err := NewOutboundTransformer("https://example.test/v1", "fake-key")
 	require.NoError(t, err)
-	for _, model := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		body := []byte(fmt.Sprintf(`{"model":%q,"prompt_cache_retention":"24h","prompt_cache_options":{"mode":"implicit"},"messages":[{"role":"user","content":"hello"}]}`, model))
 		request, err := NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{Body: body, Headers: http.Header{"Content-Type": {"application/json"}}})
 		require.NoError(t, err)
@@ -101,5 +101,24 @@ func TestGPT62ChatMigratesLegacyCacheRetention(t *testing.T) {
 		require.Equal(t, "30m", gjson.GetBytes(wire.Body, "prompt_cache_options.ttl").String())
 		require.Equal(t, "implicit", gjson.GetBytes(wire.Body, "prompt_cache_options.mode").String())
 		require.Empty(t, request.PromptCacheOptions.TTL)
+	}
+}
+
+func TestAstra63ChatSpeedMigration(t *testing.T) {
+	outbound, err := NewOutboundTransformer("https://example.test/v1", "fake-key")
+	require.NoError(t, err)
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "custom-gpt-6.3-astra"} {
+		body := []byte(fmt.Sprintf(`{"model":%q,"service_tier":"ultrafast","messages":[{"role":"user","content":"hello"}]}`, model))
+		request, err := NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{Body: body, Headers: http.Header{"Content-Type": {"application/json"}}})
+		require.NoError(t, err)
+		wire, err := outbound.TransformRequest(t.Context(), request)
+		require.NoError(t, err)
+		want := "ultrafast"
+		if model == "gpt-6.3-astra" {
+			want = "fast"
+		}
+		require.Equal(t, want, gjson.GetBytes(wire.Body, "service_tier").String())
+		require.Equal(t, want == "ultrafast", outbound.(*OutboundTransformer).AllowPassThroughBody(t.Context(), request, wire))
+		require.Equal(t, "ultrafast", *request.ServiceTier)
 	}
 }

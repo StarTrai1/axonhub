@@ -89,7 +89,7 @@ channel. For example:
 
 ```json
 {
-  "model": "gpt-5",
+  "model": "gpt-6.3-astra",
   "apiFormats": ["openai/responses", "openai/responses-ws"],
   "enabled": true
 }
@@ -154,7 +154,7 @@ ctx := context.Background()
 
 // Generate a response (previous_response_id passthrough on the same upstream channel)
 params := responses.ResponseNewParams{
-    Model: shared.ResponsesModel("gpt-4o"),
+    Model: shared.ResponsesModel("gpt-6.3-astra"),
     PreviousResponseID: openai.String("resp_prev_123"),
     Input: responses.ResponseNewParamsInputUnion{
         OfString: openai.String("Hello, how are you?"),
@@ -192,7 +192,7 @@ client := openai.NewClient(
 ctx := context.Background()
 
 params := responses.ResponseNewParams{
-    Model: shared.ResponsesModel("gpt-4o"),
+    Model: shared.ResponsesModel("gpt-6.3-astra"),
     Input: responses.ResponseNewParamsInputUnion{
         OfString: openai.String("Tell me a short story about a robot."),
     },

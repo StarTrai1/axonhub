@@ -83,3 +83,24 @@ test('GPT-6.1 Terra keeps its own reasoning, limits and Standard/Fast prices', (
   assert.equal(terra.experimental.modes.fast.cost.tiers[0].output, 15);
   assert.equal(terra.experimental.modes.ultrafast, undefined);
 });
+
+test('GPT-6.3 Astra advertises only Fast and matches both sync sources', () => {
+  const findAstra = (models) => models.find((model) => model.id === 'gpt-6.3-astra');
+  const readCatalog = (path) => JSON.parse(readFileSync(join(import.meta.dirname, '../../../../..', path), 'utf8'));
+  const astra = findAstra(JSON.parse(readFileSync(providersJsonPath, 'utf8')).providers.openai.models);
+  assert.deepEqual(astra, findAstra(readCatalog('internal/server/biz/catalogdata/providers.json').providers.openai.models));
+  const { extra_capabilities, ...source } = astra;
+  assert.ok(extra_capabilities.reasoning.supported);
+  for (const file of ['scripts/sync/models.json', 'internal/server/biz/catalogdata/models.json']) {
+    assert.deepEqual(source, findAstra(readCatalog(file).openai));
+  }
+  assert.deepEqual(astra.limit, { context: 1050000, input: 922000, output: 128000 });
+  assert.deepEqual(astra.modalities, { input: ['text', 'image', 'audio'], output: ['text'] });
+  assert.deepEqual(Object.keys(astra.experimental.modes), ['fast']);
+  const fast = astra.experimental.modes.fast;
+  assert.equal(fast.provider.body.service_tier, 'fast');
+  assert.deepEqual(fast.cost, {
+    input: 16, output: 80, cache_read: 0.8, cache_write: 20,
+    tiers: [{ input: 32, output: 120, cache_read: 1.6, cache_write: 40, tier: { size: 272000, type: 'context' } }],
+  });
+});

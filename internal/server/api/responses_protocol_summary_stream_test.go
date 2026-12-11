@@ -19,7 +19,7 @@ import (
 )
 
 func TestCheckpointProtocolSummaryStreamContinuation(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 		for _, downstream := range []string{"http", "ws"} {
 			for _, raw := range []bool{true, false} {
 				t.Run(fmt.Sprintf("%s/%s/raw=%t", model, downstream, raw), func(t *testing.T) {

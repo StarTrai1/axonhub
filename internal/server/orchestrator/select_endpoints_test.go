@@ -65,11 +65,15 @@ func TestSelectEndpointAPIFormat_GPT62RoutesToolsToResponses(t *testing.T) {
 		request := &llm.Request{Model: "mapped", RequestType: llm.RequestTypeChat, APIFormat: llm.APIFormatOpenAIChatCompletion}
 		require.Equal(t, chat.APIFormat, selectEndpointAPIFormat(t.Context(), ch, endpoints, request, false, "gpt-6.2-sol"))
 		request.Messages = []llm.Message{{Role: "tool"}}
-		for _, model := range []string{"gpt-6.2-astra", "gpt-6.2-sol"} {
+		for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol"} {
 			require.Equal(t, responses.String(), selectEndpointAPIFormat(t.Context(), ch, endpoints, request, false, model))
 			require.Equal(t, chat.APIFormat, selectEndpointAPIFormat(t.Context(), ch, endpoints[:1], request, true, model))
 		}
 		require.Equal(t, chat.APIFormat, selectEndpointAPIFormat(t.Context(), ch, endpoints, request, false, "gpt-6-sol"))
+		for _, kind := range []string{"input_audio", "input_video_reference"} {
+			request.Messages = []llm.Message{{Role: "user", Content: llm.MessageContent{MultipleContent: []llm.MessageContentPart{{Type: kind}}}}}
+			require.Equal(t, responses.String(), selectEndpointAPIFormat(t.Context(), ch, endpoints, request, false, "gpt-6.3-astra"))
+		}
 		request.Messages = nil
 		extensions := llm.EnsureOpenAIResponsesProviderExtensions(request)
 		extensions.Request = &llm.OpenAIResponsesRequestExtensions{

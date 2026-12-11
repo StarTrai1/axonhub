@@ -57,8 +57,8 @@ func selectEndpointAPIFormat(
 	} else {
 		selected = SelectAPIFormat(endpoints, req)
 	}
-	if selected == llm.APIFormatOpenAIChatCompletion.String() && shared.IsGPT62Model(actualModel) &&
-		shared.GPT6ToolsRequireResponses(actualModel, req) {
+	if selected == llm.APIFormatOpenAIChatCompletion.String() && shared.UsesGPT62Contract(actualModel) &&
+		shared.GPT6ResponsesRequirement(actualModel, req) != "" {
 		for _, endpoint := range endpoints {
 			if endpoint.APIFormat == llm.APIFormatOpenAIResponse.String() || endpoint.APIFormat == llm.APIFormatOpenAIResponseWebSocket.String() {
 				selected = endpoint.APIFormat

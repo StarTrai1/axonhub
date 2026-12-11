@@ -85,7 +85,7 @@ response 和 item ID、工具数据、图像操作与结果，以及支持的未
 
 ```json
 {
-  "model": "gpt-5",
+  "model": "gpt-6.3-astra",
   "apiFormats": ["openai/responses", "openai/responses-ws"],
   "enabled": true
 }
@@ -143,7 +143,7 @@ ctx := context.Background()
 
 // 生成响应（支持同一上游 channel 的 previous_response_id 透传）
 params := responses.ResponseNewParams{
-    Model: shared.ResponsesModel("gpt-4o"),
+    Model: shared.ResponsesModel("gpt-6.3-astra"),
     PreviousResponseID: openai.String("resp_prev_123"),
     Input: responses.ResponseNewParamsInputUnion{
         OfString: openai.String("你好，最近怎么样？"),
@@ -181,7 +181,7 @@ client := openai.NewClient(
 ctx := context.Background()
 
 params := responses.ResponseNewParams{
-    Model: shared.ResponsesModel("gpt-4o"),
+    Model: shared.ResponsesModel("gpt-6.3-astra"),
     Input: responses.ResponseNewParamsInputUnion{
         OfString: openai.String("给我讲一个关于机器人的短故事。"),
     },

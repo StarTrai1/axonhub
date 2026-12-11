@@ -96,7 +96,7 @@ func convertInputFromMessages(msgs []llm.Message, transformOptions llm.Transform
 }
 
 func convertInputForRequest(request *llm.Request) Input {
-	if !shared.IsGPT62Model(request.Model) || !IsResponsesFormat(request.APIFormat) {
+	if !shared.UsesGPT62Contract(request.Model) || !IsResponsesFormat(request.APIFormat) {
 		return convertInputFromMessages(request.Messages, request.TransformOptions)
 	}
 	return convertInputWithAssistant(request.Messages, request.TransformOptions, func(message llm.Message) []Item {
@@ -298,6 +298,16 @@ func convertUserMessage(msg llm.Message) Item {
 						ImageURL:              lo.EmptyableToPtr(p.ImageURL.URL),
 						FileID:                lo.EmptyableToPtr(p.ImageURL.FileID),
 						Detail:                p.ImageURL.Detail,
+						PromptCacheBreakpoint: p.PromptCacheBreakpoint,
+					})
+				}
+			case "input_video_reference":
+				if ref := p.VideoReference; ref != nil {
+					contentItems = append(contentItems, Item{
+						Type:                  p.Type,
+						Execution:             ref.Execution,
+						VideoID:               ref.VideoID,
+						FileID:                lo.EmptyableToPtr(ref.FileID),
 						PromptCacheBreakpoint: p.PromptCacheBreakpoint,
 					})
 				}
@@ -826,15 +836,18 @@ func convertStreamOptions(src *llm.StreamOptions, metadata map[string]any) *Stre
 // Only one of "reasoning.effort" and "reasoning.max_tokens" can be specified.
 // Priority is given to effort when both are present.
 func convertReasoning(req *llm.Request) *Reasoning {
+	var experimental json.RawMessage
 	reasoningContext := ""
 	numericEffort := ""
 	if requestExt := openAIResponsesRequestExtensions(req); requestExt != nil {
+		experimental = requestExt.ReasoningExperimental
 		reasoningContext = requestExt.ReasoningContext
 		numericEffort = requestExt.NumericReasoningEffort
 	}
 
 	// Check if any reasoning-related fields are present
-	hasReasoningFields := reasoningContext != "" ||
+	hasReasoningFields := len(experimental) > 0 ||
+		reasoningContext != "" ||
 		req.ReasoningEffort != "" ||
 		req.ReasoningMode != "" ||
 		req.ReasoningBudget != nil ||
@@ -844,6 +857,7 @@ func convertReasoning(req *llm.Request) *Reasoning {
 	}
 
 	reasoning := &Reasoning{
+		Experimental:  experimental,
 		Context:       reasoningContext,
 		NumericEffort: numericEffort,
 		Effort:        req.ReasoningEffort,

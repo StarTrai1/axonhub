@@ -10,6 +10,8 @@ import (
 )
 
 func TestExecutionSpeedEvidence(t *testing.T) {
+	require.Equal(t, "fast", requestedSpeedTier(llm.APIFormatOpenAIResponse, []byte(`{"model":"gpt-6.3-astra-fast"}`)))
+	require.Empty(t, requestedSpeedTier(llm.APIFormatOpenAIResponse, []byte(`{"model":"gpt-6.3-astra","reasoning":{"effort":"ultra"}}`)))
 	require.Equal(t, "fast", requestedSpeedTier(llm.APIFormatOpenAIResponse, []byte(`{"service_tier":"priority"}`)))
 	require.Equal(t, "ultrafast", requestedSpeedTier(llm.APIFormatOpenAIResponse, []byte(`{"model":"gpt-6.2-sol-ultrafast"}`)))
 	require.Equal(t, "standard", requestedSpeedTier(llm.APIFormatOpenAIChatCompletion, []byte(`{"model":"gpt-6.2-sol-fast","service_tier":"default"}`)))

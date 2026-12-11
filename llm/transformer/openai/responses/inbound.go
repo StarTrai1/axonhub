@@ -909,6 +909,13 @@ func convertContentItemToPart(item *Item) (*llm.MessageContentPart, error) {
 
 		return nil, nil
 
+	case "input_video_reference":
+		return &llm.MessageContentPart{
+			Type:                  item.Type,
+			VideoReference:        &llm.VideoReference{Execution: item.Execution, FileID: lo.FromPtr(item.FileID), VideoID: item.VideoID},
+			PromptCacheBreakpoint: item.PromptCacheBreakpoint,
+		}, nil
+
 	case "input_video", "video_url":
 		if item.VideoURL == nil || *item.VideoURL == "" {
 			return nil, fmt.Errorf("%w: input_video requires a video_url", transformer.ErrInvalidRequest)
@@ -1600,6 +1607,10 @@ func convertToResponsesAPIResponse(chatResp *llm.Response) *Response {
 				resp.IncompleteDetails = details.IncompleteDetails
 			}
 		}
+	}
+
+	if calls, ok := chatResp.TransformerMetadata[videoCallsKey].([]indexedVideoCall); ok {
+		resp.Output = insertVideoCalls(resp.Output, calls)
 	}
 
 	// If no output items were created, create an empty message

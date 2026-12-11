@@ -17,6 +17,8 @@ func TestDefaultModels(t *testing.T) {
 		"gpt-5.6-terra-fast",
 		"gpt-5.6-luna",
 		"gpt-5.6-luna-fast",
+		"gpt-6.3-astra",
+		"gpt-6.3-astra-fast",
 		"gpt-6.2-astra",
 		"gpt-6.2-astra-fast",
 		"gpt-6.2-sol",

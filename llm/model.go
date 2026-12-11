@@ -570,6 +570,9 @@ type MessageContentPart struct {
 	// ImageURL is the image URL content, required when type is "image_url"
 	ImageURL *ImageURL `json:"image_url,omitempty"`
 
+	// VideoReference identifies a video for the native Responses video_read tool.
+	VideoReference *VideoReference `json:"video_reference,omitempty"`
+
 	// VideoURL is the video URL content, required when type is "video_url"
 	VideoURL *VideoURL `json:"video_url,omitempty"`
 
@@ -615,6 +618,13 @@ type ImageURL struct {
 	//
 	// Any of "auto", "low", "high".
 	Detail *string `json:"detail,omitempty"`
+}
+
+// VideoReference uses a hosted file ID or a client-managed video ID.
+type VideoReference struct {
+	Execution string `json:"execution"`
+	FileID    string `json:"file_id,omitempty"`
+	VideoID   string `json:"video_id,omitempty"`
 }
 
 // VideoURL represents a video URL.

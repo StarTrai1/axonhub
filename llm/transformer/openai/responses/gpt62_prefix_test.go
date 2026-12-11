@@ -14,7 +14,7 @@ import (
 func TestGPT62TranslatedSystemPrefixRemainsCacheable(t *testing.T) {
 	outbound, err := NewOutboundTransformer("https://example.invalid/v1", "synthetic")
 	require.NoError(t, err)
-	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra"} {
+	for _, model := range []string{"gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-astra", "gpt-6-astra"} {
 		t.Run(model, func(t *testing.T) {
 			request := &llm.Request{
 				Model: model, APIFormat: llm.APIFormatOpenAIChatCompletion,

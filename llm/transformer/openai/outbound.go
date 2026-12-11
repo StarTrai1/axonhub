@@ -183,8 +183,8 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 		return nil, err
 	}
 
-	if shared.GPT6ToolsRequireResponses(llmReq.Model, llmReq) {
-		return nil, fmt.Errorf("%w: %s tool calls require a Responses endpoint", transformer.ErrInvalidRequest, llmReq.Model)
+	if reason := shared.GPT6ResponsesRequirement(llmReq.Model, llmReq); reason != "" {
+		return nil, fmt.Errorf("%w: %s %s", transformer.ErrInvalidRequest, llmReq.Model, reason)
 	}
 
 	// Determine which reasoning field to use, default to ReasoningFieldContent.
@@ -259,6 +259,10 @@ func applyGPT6Compatibility(request *Request) {
 		request.MaxCompletionTokens = request.MaxTokens
 	}
 	request.MaxTokens = nil
+	if request.ServiceTier != nil {
+		tier := shared.GPT6ServiceTier(request.Model, *request.ServiceTier)
+		request.ServiceTier = &tier
+	}
 	request.ReasoningEffort = shared.NormalizeGPT6Effort(request.Model, request.ReasoningEffort)
 	if request.ReasoningEffort == llm.ReasoningEffortNone {
 		return
@@ -270,7 +274,7 @@ func applyGPT6Compatibility(request *Request) {
 }
 
 func migrateGPT62CacheRetention(request *Request, rawRequest *httpclient.Request) {
-	if !shared.IsGPT62Model(request.Model) || rawRequest == nil ||
+	if !shared.UsesGPT62Contract(request.Model) || rawRequest == nil ||
 		gjson.GetBytes(rawRequest.Body, "prompt_cache_retention").String() == "" {
 		return
 	}
@@ -288,12 +292,15 @@ func (t *OutboundTransformer) AllowPassThroughBody(_ context.Context, request *l
 	if request == nil || request.RawRequest == nil || !shared.IsGPT6Model(request.Model) {
 		return true
 	}
-	if shared.IsGPT62Model(request.Model) && gjson.GetBytes(request.RawRequest.Body, "prompt_cache_retention").Exists() {
+	if shared.UsesGPT62Contract(request.Model) && gjson.GetBytes(request.RawRequest.Body, "prompt_cache_retention").Exists() {
 		return false
 	}
 	var payload Request
 	if json.Unmarshal(request.RawRequest.Body, &payload) != nil {
 		return true
+	}
+	if payload.ServiceTier != nil && shared.GPT6ServiceTier(request.Model, *payload.ServiceTier) != *payload.ServiceTier {
+		return false
 	}
 	if payload.MaxTokens != nil {
 		return false

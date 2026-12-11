@@ -16,9 +16,28 @@ func normalizeGPT6ResponsesBody(model string, body, sourceBody []byte) ([]byte, 
 	if !shared.IsGPT6Model(model) {
 		return body, nil
 	}
+	astra := shared.IsGPT63Astra(model)
+	if astra {
+		var err error
+		body, err = migrateAstraSettings(body, "", gjson.ParseBytes(body))
+		if err != nil {
+			return nil, err
+		}
+	}
 	for index, item := range gjson.GetBytes(body, "input").Array() {
 		if item.Get("type").String() != "configuration_update" {
 			continue
+		}
+		prefix := "input." + strconv.Itoa(index) + "."
+		if astra {
+			var err error
+			body, err = migrateAstraSettings(body, prefix, item)
+			if err != nil {
+				return nil, err
+			}
+			if item.Get("reasoning.experimental.persistent").IsObject() {
+				continue
+			}
 		}
 		effort := item.Get("reasoning.effort")
 		if effort.Type != gjson.String {
@@ -28,14 +47,36 @@ func normalizeGPT6ResponsesBody(model string, body, sourceBody []byte) ([]byte, 
 		if normalized == effort.String() {
 			continue
 		}
-		updated, err := sjson.SetBytes(body, "input."+strconv.Itoa(index)+".reasoning.effort", normalized)
+		updated, err := sjson.SetBytes(body, prefix+"reasoning.effort", normalized)
 		if err != nil {
 			return nil, err
 		}
 		body = updated
 	}
-	if shared.IsGPT62Model(model) {
+	if shared.UsesGPT62Contract(model) {
 		return migrateGPT62CacheRetention(body, sourceBody)
+	}
+	return body, nil
+}
+
+// Apply only the settings made incompatible by the model switch. Historical
+// tool payloads and arbitrary fields outside configuration updates stay intact.
+func migrateAstraSettings(body []byte, prefix string, settings gjson.Result) ([]byte, error) {
+	var err error
+	if settings.Get("reasoning.mode").String() == "pro" {
+		body, err = sjson.DeleteBytes(body, prefix+"reasoning.mode")
+		if err != nil {
+			return nil, err
+		}
+	}
+	if settings.Get("reasoning.effort").Exists() && settings.Get("reasoning.experimental.persistent").IsObject() {
+		body, err = sjson.DeleteBytes(body, prefix+"reasoning.effort")
+		if err != nil {
+			return nil, err
+		}
+	}
+	if settings.Get("service_tier").String() == "ultrafast" {
+		return sjson.SetBytes(body, prefix+"service_tier", "fast")
 	}
 	return body, nil
 }

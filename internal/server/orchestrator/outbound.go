@@ -790,8 +790,10 @@ func (p *PersistentOutboundTransformer) TransformRequest(ctx context.Context, ll
 	if candidate.APIFormat != "" {
 		outboundFormat = llm.APIFormat(candidate.APIFormat)
 	}
-	if outboundFormat == llm.APIFormatOpenAIChatCompletion && shared.IsGPT62Model(entry.ActualModel) && shared.GPT6ToolsRequireResponses(entry.ActualModel, llmRequest) {
-		return nil, fmt.Errorf("%w: %s tool calls require a Responses endpoint", transformer.ErrInvalidRequest, entry.ActualModel)
+	if outboundFormat == llm.APIFormatOpenAIChatCompletion && shared.UsesGPT62Contract(entry.ActualModel) {
+		if reason := shared.GPT6ResponsesRequirement(entry.ActualModel, llmRequest); reason != "" {
+			return nil, fmt.Errorf("%w: %s %s", transformer.ErrInvalidRequest, entry.ActualModel, reason)
+		}
 	}
 
 	if candidate.Channel != nil {

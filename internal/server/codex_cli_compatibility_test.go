@@ -48,7 +48,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/models"):
 			catalogs.Add(1)
-			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"supported_reasoning_levels":[],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":[],"input_modalities":["text","image"],"tool_mode":"direct","model_messages":{"persistent_turn_budget":{"instructions":"Gateway turn budget fixture.","deadline_template":"Finish by {{ deadline }}.","budget_seconds":1800,"refresh_interval_seconds":900}}}]}`, model, "AxonHub catalog "+model)
+			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"supported_reasoning_levels":[],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":[],"input_modalities":["text","image","audio"],"service_tiers":[{"id":"priority","name":"Fast","description":"Fast mode"}],"tool_mode":"direct","model_messages":{"persistent_turn_budget":{"instructions":"Gateway turn budget fixture.","deadline_template":"Finish by {{ deadline }}.","budget_seconds":1800,"refresh_interval_seconds":900}}}]}`, model, "AxonHub catalog "+model)
 		case strings.HasSuffix(r.URL.Path, "/alpha/search"):
 			searches.Add(1)
 			body, err := io.ReadAll(r.Body)
@@ -59,6 +59,8 @@ func TestCodexCLICompatibility(t *testing.T) {
 			body, err := io.ReadAll(r.Body)
 			assert.NoError(t, err)
 			assert.Equal(t, model, gjson.GetBytes(body, "model").String())
+			assert.NotEqual(t, "ultrafast", gjson.GetBytes(body, "service_tier").String())
+			assert.NotEqual(t, "pro", gjson.GetBytes(body, "reasoning.mode").String())
 			n := turns.Add(1)
 			var item map[string]any
 			switch n {

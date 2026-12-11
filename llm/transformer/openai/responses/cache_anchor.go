@@ -61,6 +61,10 @@ func conversationAnchor(messages []llm.Message) string {
 				writeUnit(*part.Text)
 			case part.ImageURL != nil:
 				writeUnit(part.ImageURL.URL)
+			case part.VideoReference != nil:
+				writeUnit(part.VideoReference.Execution)
+				writeUnit(part.VideoReference.FileID)
+				writeUnit(part.VideoReference.VideoID)
 			case part.VideoURL != nil:
 				writeUnit(part.VideoURL.URL)
 			case part.Document != nil:

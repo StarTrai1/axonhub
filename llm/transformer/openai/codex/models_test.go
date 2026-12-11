@@ -36,6 +36,7 @@ func TestModelsRequestUsesCurrentClientIdentity(t *testing.T) {
 
 func TestOfficialCatalogAddsAdvertisedUltrafastAliases(t *testing.T) {
 	body := []byte(`{"models":[
+		{"slug":"gpt-6.3-astra","visibility":"list","additional_speed_tiers":["fast","ultrafast"]},
 		{"slug":"gpt-6.2-sol","visibility":"list","service_tiers":[{"id":"ultrafast"}]},
 		{"slug":"gpt-6.2-astra","visibility":"list","additional_speed_tiers":["ultrafast"]},
 		{"slug":"gpt-6.2-astra-ultrafast","visibility":"list"},
@@ -44,6 +45,8 @@ func TestOfficialCatalogAddsAdvertisedUltrafastAliases(t *testing.T) {
 	]}`)
 	official, err := ParseModelCatalog(body)
 	require.NoError(t, err)
+	require.Contains(t, official, "gpt-6.3-astra-fast")
+	require.NotContains(t, official, "gpt-6.3-astra-ultrafast")
 	require.Contains(t, official, "gpt-6.2-sol-ultrafast")
 	require.NotContains(t, official, "gpt-6-astra-ultrafast")
 	require.NotContains(t, official, "gpt-6.1-sol-ultrafast")

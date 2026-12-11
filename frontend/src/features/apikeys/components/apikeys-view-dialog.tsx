@@ -114,11 +114,11 @@ export function ApiKeysViewDialog() {
 export AXONHUB_API_KEY="${maskedApiKey}"
 
 # Edit \${HOME}/.codex/config.toml and configure AxonHub:
-model = "gpt-5"
+model = "gpt-6.3-astra"
 model_provider = "axonhub-responses"
 
 [model_providers.axonhub-responses]
-name = "AxonHub using Chat Completions"
+name = "AxonHub Responses"
 base_url = "${serverURL}/v1"
 env_key = "AXONHUB_API_KEY"
 wire_api = "responses"
@@ -129,11 +129,11 @@ query_params = {}
 export AXONHUB_API_KEY="${apiKey}"
 
 # Edit \${HOME}/.codex/config.toml and configure AxonHub:
-model = "gpt-5"
+model = "gpt-6.3-astra"
 model_provider = "axonhub-responses"
 
 [model_providers.axonhub-responses]
-name = "AxonHub using Chat Completions"
+name = "AxonHub Responses"
 base_url = "${serverURL}/v1"
 env_key = "AXONHUB_API_KEY"
 wire_api = "responses"
@@ -217,8 +217,8 @@ client = OpenAI(
 )
 
 response = client.responses.create(
-    model="gpt-4o",
-    input="Hello, Claude!"
+    model="gpt-6.3-astra",
+    input="Hello, AxonHub!"
 )
 
 print(response.output_text)`,
@@ -230,8 +230,8 @@ client = OpenAI(
 )
 
 response = client.responses.create(
-    model="gpt-4o",
-    input="Hello, Claude!"
+    model="gpt-6.3-astra",
+    input="Hello, AxonHub!"
 )
 
 print(response.output_text)`,

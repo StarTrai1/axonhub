@@ -38,6 +38,7 @@ test('codexCompatibility separates config.toml, auth.json, and shell env with st
   // 1. config.toml must contain valid TOML assignments only (no JSON object, no shell exports)
   assert.equal(examples.configToml.language, 'toml');
   assert.equal(examples.configToml.real, examples.configToml.display);
+  assert.match(examples.configToml.real, /^model = "gpt-6\.3-astra"$/m);
   assert.match(examples.configToml.real, /^model_provider = "openai"/m);
   assert.match(examples.configToml.real, /standalone_web_search = true/);
   assert.match(examples.configToml.real, /\[model_providers.OpenAI\]/);

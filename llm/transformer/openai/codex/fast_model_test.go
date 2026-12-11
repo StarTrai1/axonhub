@@ -16,7 +16,7 @@ import (
 
 func TestCodexFastAliasKeepsGPT6PassThroughConstraints(t *testing.T) {
 	outbound := &OutboundTransformer{}
-	for _, model := range []string{"gpt-6-sol-fast", "gpt-6-luna-fast", "gpt-6.1-sol-fast", "gpt-6.2-sol-fast", "gpt-6.2-astra-fast"} {
+	for _, model := range []string{"gpt-6-sol-fast", "gpt-6-luna-fast", "gpt-6.1-sol-fast", "gpt-6.2-sol-fast", "gpt-6.2-astra-fast", "gpt-6.3-astra-fast"} {
 		for _, effort := range []string{"none", "high", "minimal"} {
 			request := &llm.Request{
 				Model:     model,
@@ -32,7 +32,7 @@ func TestCodexFastAliasKeepsGPT6PassThroughConstraints(t *testing.T) {
 }
 
 func TestCodexFastAliasAfterPassThrough(t *testing.T) {
-	for _, model := range []string{"gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol"} {
+	for _, model := range []string{"gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol", "gpt-6.3-astra"} {
 		for _, transport := range []string{responses.TransportHTTP, responses.TransportWebSocket} {
 			for _, tier := range []string{"", "flex"} {
 				t.Run(model+"/"+transport+"/"+tier, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestCodexFastAliasPreservesRelayHeadersAndUnknownModels(t *testing.T) {
 }
 
 func TestCodexGPT62KeepsPrivateCacheContract(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-astra-fast", "gpt-6.2-sol-ultrafast"} {
+	for _, model := range []string{"gpt-6.3-astra-fast", "gpt-6.2-astra-fast", "gpt-6.2-sol-ultrafast"} {
 		for _, official := range []bool{true, false} {
 			outbound := &OutboundTransformer{official: official, transport: responses.TransportWebSocket}
 			body := []byte(fmt.Sprintf(`{"model":%q,"prompt_cache_retention":"24h","prompt_cache_options":{"ttl":"12h"},"input":[{"type":"reasoning","id":"rs_native","encrypted_content":"opaque"}]}`, model))
@@ -92,7 +92,7 @@ func TestCodexGPT62KeepsPrivateCacheContract(t *testing.T) {
 }
 
 func TestCodexGPT62RetainedSpeedAliasStillUsesBaseContract(t *testing.T) {
-	for _, alias := range []string{"gpt-6.2-astra-fast", "gpt-6.2-sol-ultrafast"} {
+	for _, alias := range []string{"gpt-6.3-astra-fast", "gpt-6.2-astra-fast", "gpt-6.2-sol-ultrafast"} {
 		outbound := newTestCodexOutbound(t)
 		outbound.official = false
 		outbound.preserveSpeedModel = true
@@ -149,4 +149,31 @@ func TestCodexUltrafastAndRelayModelNames(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestAstra63UsesFastForLegacyUltrafast(t *testing.T) {
+	for _, transport := range []string{responses.TransportHTTP, responses.TransportWebSocket} {
+		outbound := &OutboundTransformer{official: true, transport: transport, defaultServiceTier: "ultrafast"}
+		for _, tier := range []string{"", "ultrafast", "default"} {
+			body := []byte(fmt.Sprintf(`{"model":"gpt-6.3-astra","service_tier":%q,"input":[],"client_metadata":{"custom":1}}`, tier))
+			request := &httpclient.Request{Body: body, JSONBody: body}
+			wire := outbound.FinalizeTransportRequest(request)
+			want := "priority"
+			if tier == "default" {
+				want = tier
+			}
+			require.Equal(t, want, gjson.GetBytes(wire.Body, "service_tier").String())
+			if tier != "default" {
+				require.Equal(t, "model=gpt-6.3-astra;tier=priority", wire.Headers.Get(RoutingHintHeader))
+			}
+			require.Equal(t, body, request.Body)
+			require.Equal(t, wire, outbound.FinalizeTransportRequest(wire))
+		}
+	}
+	relay := &OutboundTransformer{speedModels: map[string]bool{"gpt-6.3-astra-fast": true}}
+	model, tier := relay.resolveSpeed("gpt-6.3-astra", lo.ToPtr("ultrafast"))
+	require.Equal(t, "gpt-6.3-astra-fast", model)
+	require.Nil(t, tier)
+	_, _, known := SpeedModel("gpt-6.3-astra-ultrafast")
+	require.False(t, known)
 }

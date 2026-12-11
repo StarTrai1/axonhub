@@ -8,13 +8,13 @@ import (
 	"github.com/looplj/axonhub/llm"
 )
 
-// IsGPT6Model only matches published model IDs, not unrelated provider aliases.
+// IsGPT6Model matches known models without guessing from a provider prefix.
 func IsGPT6Model(model string) bool {
 	switch strings.ToLower(strings.TrimSpace(model)) {
 	case "gpt-6-astra", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna":
 		return true
 	default:
-		return IsGPT62Model(model)
+		return UsesGPT62Contract(model)
 	}
 }
 
@@ -27,18 +27,64 @@ func IsGPT62Model(model string) bool {
 	}
 }
 
+// IsGPT63Astra includes the gateway's local Fast alias for endpoint selection.
+func IsGPT63Astra(model string) bool {
+	switch strings.ToLower(strings.TrimSpace(model)) {
+	case "gpt-6.3-astra", "gpt-6.3-astra-fast":
+		return true
+	default:
+		return false
+	}
+}
+
+// UsesGPT62Contract identifies the models sharing the 6.2 prefix, tool and cache rules.
+func UsesGPT62Contract(model string) bool {
+	return IsGPT62Model(model) || IsGPT63Astra(model)
+}
+
+// GPT6ServiceTier preserves an explicit speed selection on migration to Astra 6.3.
+func GPT6ServiceTier(model, tier string) string {
+	if tier == "ultrafast" && IsGPT63Astra(model) {
+		return "fast"
+	}
+	return tier
+}
+
+// GPT6ResponsesRequirement describes the native data a Chat-only route would lose.
+func GPT6ResponsesRequirement(model string, request *llm.Request) string {
+	if GPT6ToolsRequireResponses(model, request) {
+		return "tool calls require a Responses endpoint"
+	}
+	if request == nil || !IsGPT63Astra(model) {
+		return ""
+	}
+	for _, message := range request.Messages {
+		for _, part := range message.Content.MultipleContent {
+			if part.Type == "input_audio" || part.Type == "input_video_reference" {
+				return "audio and video references require a Responses endpoint"
+			}
+		}
+	}
+	if ext := request.ProviderExtensions; ext != nil && ext.OpenAIResponses != nil {
+		if r := ext.OpenAIResponses.Request; r != nil && gjson.GetBytes(r.ReasoningExperimental, "persistent").IsObject() {
+			return "persistent reasoning requires a Responses endpoint"
+		}
+	}
+	return ""
+}
+
 func NormalizeGPT6Effort(model, effort string) string {
 	model = strings.ToLower(strings.TrimSpace(model))
 	if effort == llm.ReasoningEffortMinimal ||
-		(effort == llm.ReasoningEffortNone && (model == "gpt-6-astra" || model == "gpt-6.1-sol" || IsGPT62Model(model))) {
+		(effort == llm.ReasoningEffortNone && (model == "gpt-6-astra" || model == "gpt-6.1-sol" || UsesGPT62Contract(model))) {
 		return llm.ReasoningEffortLow
 	}
 	return effort
 }
 
 func GPT6ToolsRequireResponses(model string, request *llm.Request) bool {
-	gpt62 := IsGPT62Model(model)
-	if request == nil || (!gpt62 && model != "gpt-6.1-sol" && model != "gpt-6.1-terra") {
+	modern := UsesGPT62Contract(model)
+	if request == nil || (!modern && model != "gpt-6.1-sol" && model != "gpt-6.1-terra") {
 		return false
 	}
 	if len(request.Tools) > 0 {
@@ -49,7 +95,7 @@ func GPT6ToolsRequireResponses(model string, request *llm.Request) bool {
 			return true
 		}
 	}
-	if !gpt62 || request.ProviderExtensions == nil || request.ProviderExtensions.OpenAIResponses == nil {
+	if !modern || request.ProviderExtensions == nil || request.ProviderExtensions.OpenAIResponses == nil {
 		return false
 	}
 	return responsesExtensionsHaveTools(request.ProviderExtensions.OpenAIResponses.Request)
@@ -92,11 +138,21 @@ func GPT6EffectiveEffort(model, effort string, body []byte) string {
 	return NormalizeGPT6Effort(model, effort)
 }
 
+func astraSettingsNeedMigration(settings gjson.Result) bool {
+	return settings.Get("service_tier").String() == "ultrafast" ||
+		settings.Get("reasoning.mode").String() == "pro" ||
+		(settings.Get("reasoning.effort").Exists() && settings.Get("reasoning.experimental.persistent").IsObject())
+}
+
 func GPT6ResponsesNeedsNormalization(model string, body []byte) bool {
 	if !IsGPT6Model(model) {
 		return false
 	}
-	if IsGPT62Model(model) && gjson.GetBytes(body, "prompt_cache_retention").Exists() {
+	if UsesGPT62Contract(model) && gjson.GetBytes(body, "prompt_cache_retention").Exists() {
+		return true
+	}
+	astra := IsGPT63Astra(model)
+	if astra && astraSettingsNeedMigration(gjson.ParseBytes(body)) {
 		return true
 	}
 	effort := gjson.GetBytes(body, "reasoning.effort").String()
@@ -105,6 +161,9 @@ func GPT6ResponsesNeedsNormalization(model string, body []byte) bool {
 	}
 	for _, item := range gjson.GetBytes(body, "input").Array() {
 		if item.Get("type").String() == "configuration_update" {
+			if astra && astraSettingsNeedMigration(item) {
+				return true
+			}
 			updated := item.Get("reasoning.effort").String()
 			if NormalizeGPT6Effort(model, updated) != updated {
 				return true

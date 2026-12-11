@@ -125,8 +125,8 @@ for (const width of [1280, 768, 390]) {
     await expect(modelSelect).toContainText('Follow request model');
     await modelSelect.click();
     await expect(page.getByRole('option', { name: 'gpt-5.5', exact: true })).toHaveCount(0);
-    await page.getByRole('option', { name: 'gpt-6.1-sol', exact: true }).click();
-    await expect(modelSelect).toContainText('gpt-6.1-sol');
+    await page.getByRole('option', { name: 'gpt-6.3-astra', exact: true }).click();
+    await expect(modelSelect).toContainText('gpt-6.3-astra');
     const imageToggle = page.getByTestId('codex-image-only-toggle');
     await imageToggle.click();
     await page.getByTestId('channel-fetch-models').click();
@@ -189,12 +189,12 @@ for (const width of [1280, 768, 390]) {
     await page.getByTestId('codex-image-only-setting').scrollIntoViewIfNeeded();
     await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('codex-tools-dark.png') });
     await page.getByTestId('channel-submit-button').click();
-    await expect.poll(() => settings).toEqual([{ enabled: true, model: 'gpt-6.1-sol', image: true, imageModel: 'gpt-image-2.6-sunburst', speed: 'ultrafast', imagePolicy: 'native', policy: 'native' }]);
+    await expect.poll(() => settings).toEqual([{ enabled: true, model: 'gpt-6.3-astra', image: true, imageModel: 'gpt-image-2.6-sunburst', speed: 'ultrafast', imagePolicy: 'native', policy: 'native' }]);
     expect(saved.supportedModels).toContain('gpt-image-2.6-sunburst');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByTestId('reopen-codex').click();
     await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    await expect(modelSelect).toContainText('gpt-6.1-sol');
+    await expect(modelSelect).toContainText('gpt-6.3-astra');
     await modelSelect.click();
     await page.getByRole('option', { name: 'Follow request model', exact: true }).click();
     await searchPolicy.scrollIntoViewIfNeeded();
@@ -205,7 +205,7 @@ for (const width of [1280, 768, 390]) {
     await expect(imageModel).toContainText('gpt-image-2.6-sunburst');
     await expect(speed).toContainText('Ultrafast');
     await page.getByTestId('channel-submit-button').click();
-    await expect.poll(() => settings).toEqual([{ enabled: true, model: 'gpt-6.1-sol', image: true, imageModel: 'gpt-image-2.6-sunburst', speed: 'ultrafast', imagePolicy: 'native', policy: 'native' }, { enabled: false, model: '', image: true, imageModel: 'gpt-image-2.6-sunburst', speed: 'ultrafast', imagePolicy: 'native', policy: 'other_channels' }]);
+    await expect.poll(() => settings).toEqual([{ enabled: true, model: 'gpt-6.3-astra', image: true, imageModel: 'gpt-image-2.6-sunburst', speed: 'ultrafast', imagePolicy: 'native', policy: 'native' }, { enabled: false, model: '', image: true, imageModel: 'gpt-image-2.6-sunburst', speed: 'ultrafast', imagePolicy: 'native', policy: 'other_channels' }]);
     expect(saved.supportedModels).toContain('gpt-image-2.6-sunburst');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByTestId('reopen-codex').click();

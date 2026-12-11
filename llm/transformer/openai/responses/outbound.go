@@ -285,8 +285,8 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 
 	input := convertInputForRequest(llmReq)
 	instructions := convertInstructionsFromMessages(llmReq.Messages)
-	if shared.IsGPT62Model(llmReq.Model) && !IsResponsesFormat(llmReq.APIFormat) {
-		// GPT-6.2 evaluates top-level instructions after input, outside its cache
+	if shared.UsesGPT62Contract(llmReq.Model) && !IsResponsesFormat(llmReq.APIFormat) {
+		// GPT-6.2 and 6.3 evaluate top-level instructions after input, outside the cache
 		// prefix. Keep translated leading system guidance in the input prefix.
 		// Native Responses callers own the placement of per-request instructions.
 		var prefix []Item
@@ -540,6 +540,9 @@ func (t *OutboundTransformer) transformStandardResponse(
 		}
 	}
 
+	if hasVideoCalls(resp.Output) {
+		llmResp.TransformerMetadata[videoCallsKey] = videoCalls(resp.Output)
+	}
 	msg := convertOutputToMessage(resp.Output, llmResp.TransformerMetadata)
 
 	choice := llm.Choice{

@@ -12,6 +12,7 @@ var fastModelPairs = []fastModelPair{
 	{model: "gpt-5.6-sol", alias: "gpt-5.6-sol-fast"},
 	{model: "gpt-5.6-terra", alias: "gpt-5.6-terra-fast"},
 	{model: "gpt-5.6-luna", alias: "gpt-5.6-luna-fast"},
+	{model: "gpt-6.3-astra", alias: "gpt-6.3-astra-fast"},
 	{model: "gpt-6.2-astra", alias: "gpt-6.2-astra-fast"},
 	{model: "gpt-6.2-sol", alias: "gpt-6.2-sol-fast"},
 	{model: "gpt-6-astra", alias: "gpt-6-astra-fast"},
@@ -24,6 +25,7 @@ var fastModelPairs = []fastModelPair{
 // DefaultModels returns the static fallback when the official OAuth catalog is unavailable.
 func DefaultModels() []string {
 	models := []string{
+		"gpt-6.3-astra",
 		"gpt-5",
 		"gpt-5-codex",
 		"gpt-5-codex-mini",

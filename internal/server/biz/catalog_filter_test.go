@@ -114,7 +114,7 @@ func TestCatalogFallbackJSONParses(t *testing.T) {
 	require.NotEmpty(t, data.Providers)
 }
 
-func TestGPT62CatalogModelsAndStandardPricing(t *testing.T) {
+func TestGPT6CatalogModelsAndStandardPricing(t *testing.T) {
 	t.Parallel()
 
 	upstreamWithoutGPT62 := []byte(`{"providers":{"openai":{"id":"openai","models":[{"id":"gpt-6.1-sol"}]}}}`)
@@ -131,6 +131,7 @@ func TestGPT62CatalogModelsAndStandardPricing(t *testing.T) {
 			output    float64
 			cacheRead float64
 		}{
+			{id: "gpt-6.3-astra", input: 8, output: 40, cacheRead: 0.4},
 			{id: "gpt-6.2-astra", input: 8, output: 40, cacheRead: 0.4},
 			{id: "gpt-6.2-sol", input: 2, output: 10, cacheRead: 0.1},
 		} {

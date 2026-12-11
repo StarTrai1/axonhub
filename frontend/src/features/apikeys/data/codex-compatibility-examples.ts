@@ -22,7 +22,8 @@ export function buildCodexCompatibilityExamples({
   maskedApiKey: string;
 }): CodexCompatibilityExamples {
   const baseUrl = `${serverURL}/codex`;
-  const configTomlText = `model_provider = "openai"
+  const configTomlText = `model = "gpt-6.3-astra"
+model_provider = "openai"
 openai_base_url = ${JSON.stringify(baseUrl)}
 chatgpt_base_url = ${JSON.stringify(baseUrl)}
 web_search = "live"

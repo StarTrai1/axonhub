@@ -74,7 +74,7 @@ jobs:
     if: needs.changes.outputs.protocol == 'true'
     name: Codex CLI 0.177.1 (loopback only)
     env:
-      PROBE_TEST_MODEL: gpt-6.2-sol
+      PROBE_TEST_MODEL: gpt-6.3-astra
       PROBE_TEST_CODEX_VERSION: '0.177.1'
       AXONHUB_CODEX_RETRY_FIXTURE: /tmp/codex-retry-failure.sse
       AXONHUB_CODEX_SPEND_FIXTURE: /tmp/codex-spend-limit.sse

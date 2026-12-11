@@ -350,7 +350,7 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 
 	reqCopy.Model, reqCopy.ServiceTier = t.resolveSpeed(reqCopy.Model, reqCopy.ServiceTier)
 	compatibilityModel := responsesCompatibilityModel(reqCopy.Model)
-	if t.isOfficialCodex() || !shared.IsGPT62Model(compatibilityModel) {
+	if t.isOfficialCodex() || !shared.UsesGPT62Contract(compatibilityModel) {
 		reqCopy.PromptCacheOptions = nil
 	}
 

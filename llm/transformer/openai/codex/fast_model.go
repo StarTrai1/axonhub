@@ -43,6 +43,7 @@ func (t *OutboundTransformer) resolveSpeed(model string, serviceTier *string) (s
 	if tier == "" {
 		return model, serviceTier
 	}
+	tier = shared.GPT6ServiceTier(model, tier)
 	if tier == "fast" {
 		tier = "priority"
 	}
@@ -72,7 +73,7 @@ func relaySpeedModel(model string) (base, tier string, ok bool) {
 }
 
 func responsesCompatibilityModel(model string) string {
-	if base, ok := fastModelBase(model); ok && shared.IsGPT62Model(base) {
+	if base, ok := fastModelBase(model); ok && shared.UsesGPT62Contract(base) {
 		return base
 	}
 	return model
@@ -134,6 +135,9 @@ func (t *OutboundTransformer) normalizeFastModelRequest(request *httpclient.Requ
 
 	cloned := *request
 	cloned.Body = body
+	if len(request.JSONBody) > 0 {
+		cloned.JSONBody = body
+	}
 	if t.isOfficialCodex() {
 		cloned.Headers = request.Headers.Clone()
 		if cloned.Headers == nil {

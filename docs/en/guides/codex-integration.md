@@ -23,6 +23,15 @@ Before configuring Codex, open the **Codex Compatibility** settings in AxonHub:
 
 The switch is off by default. Saving an enabled configuration requires a selected existing Codex channel. The catalog test can be run while the switch is off, and a failed test does not prevent saving. Catalog results are filtered to the models visible to the caller; this does not authorize a manually selected model, which is still checked by the normal inference permission path.
 
+### Migrating to GPT-6.3 Astra
+
+Choose a Responses or Codex channel whose upstream offers `gpt-6.3-astra`. Refresh its models and check the project and API key allowlists. The example below selects Astra for new sessions. Existing channel mappings, test models, billing settings and saved conversations keep their original values. Check the model when resuming an older thread.
+
+- Use `gpt-6.3-astra-fast` on Codex or set `service_tier` to `fast` on Responses. AxonHub maps Ultrafast to Fast for this model, including channel defaults. Official Codex uses `priority` for Fast. The gateway removes `reasoning.mode = "pro"` from requests and ordered configuration updates. See the [migration guide](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra).
+- Fixed efforts are `low`, `medium`, `high`, `xhigh` and `max`. Older `none` and `minimal` values map to `low`. For [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning), send the hosted `clock` tool and `reasoning.experimental.persistent.deadline = "24h"`. AxonHub omits a conflicting fixed effort and leaves persistent mode off unless requested.
+- Use Responses for tools, [audio](https://developers.openai.com/api/docs/guides/audio-understanding) and [video references](https://developers.openai.com/api/docs/guides/tools-video-understanding). A client-managed video needs a client that can answer the metadata and read calls. The gateway does not host the video.
+- The [public model limits](https://developers.openai.com/api/docs/models/gpt-6.3-astra) are 1,050,000 context tokens, 922,000 input and 128,000 output. Codex uses its own account catalog. Bundled [Standard and Fast pricing](https://developers.openai.com/api/docs/pricing) includes 30-minute cache writes and the higher rates above 272,000 input tokens.
+
 ### Choose the client version for model discovery
 
 In the Codex channel's request header overrides, add an unconditional `set` for `Version` with a value such as `0.160.0` to pin the catalog to that version. Without a valid `Version` override, AxonHub uses the version from a recognized Codex `User-Agent` override, then the automatic version. A valid `client_version` supplied by a client to `/codex/models` takes precedence for that request.
@@ -38,6 +47,7 @@ AxonHub checks the `latest` metadata for `@openai/codex` at `registry.npmjs.org`
    ```
 2. Edit `${HOME}/.codex/config.toml` and point the provider and auth API at the same `/codex` compatibility surface:
    ```toml
+   model = "gpt-6.3-astra"
    model_provider = "openai"
    openai_base_url = "https://your-axonhub-host/codex"
    chatgpt_base_url = "https://your-axonhub-host/codex"
@@ -130,7 +140,7 @@ server:
 
 Codex 0.172.0 uses `compaction_trigger` on `/codex/responses` for native V2 compaction. Clients that request a standalone compaction can use `/codex/responses/compact`. History notes require a separate service. Fast and Ultrafast controls follow the model catalog and the eligible inference channels. For GIF generation, enable `features.image_generation_animation` and select a channel that supports the requested output.
 
-Compatibility CI runs the official Codex CLI 0.177.1 with `gpt-6.2-sol`, covering PAT authentication, standalone search, session resume, and the `final_answer` phase in `codex exec --json`. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
+Compatibility CI runs the official Codex CLI 0.177.1 with `gpt-6.3-astra`, covering PAT authentication, standalone search, session resume, and the `final_answer` phase in `codex exec --json`. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
 
 Codex 0.177.1 reads the optional `model_messages.persistent_turn_budget` from the upstream catalog. The Responses stream also forwards the upstream `safety_buffering_released` metadata event so the CLI can clear its buffering indicator.
 
@@ -314,7 +324,7 @@ To preserve reasoning, append `configuration_update`, `additional_tools`, and ne
 
 The model catalog records Standard and Fast prices, including the rate change above 272,000 input tokens and 30-minute cache writes. Existing billing settings are not rewritten. The [official price table](https://developers.openai.com/api/docs/pricing) lists 12-hour cache writes and time-limited Ultrafast rates separately. Background completion-window discounts are not part of this gateway update.
 
-Hosted tests use Codex 0.169.0 with both IDs and a loopback provider. This verifies client transport, not model availability for any production account.
+The original 6.2 rollout used Codex 0.169.0 with both IDs against a loopback provider.
 
 ## Search-only channels
 

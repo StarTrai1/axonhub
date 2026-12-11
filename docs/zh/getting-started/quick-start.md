@@ -28,7 +28,7 @@
 
 ### 3. 发出您的第一个 API 调用
 
-AxonHub 支持 OpenAI 聊天补全和 Anthropic 消息 API，允许您使用首选的 API 格式访问任何支持的模型。
+示例分别使用 OpenAI Responses、Chat Completions 和 Anthropic Messages。发送第一个请求前，请在密钥可用的 Responses 或 Codex 渠道上启用 `gpt-6.3-astra`。
 
 #### 使用 OpenAI API 格式
 
@@ -41,13 +41,11 @@ client = OpenAI(
 )
 
 # 调用 OpenAI 模型
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[
-        {"role": "user", "content": "Hello, AxonHub!"}
-    ]
+response = client.responses.create(
+    model="gpt-6.3-astra",
+    input="Hello, AxonHub!"
 )
-print(response.choices[0].message.content)
+print(response.output_text)
 
 # 使用 OpenAI API 调用 Anthropic 模型
 response = client.chat.completions.create(
@@ -92,7 +90,7 @@ response = requests.post(
         "X-API-Key": "your-axonhub-api-key"
     },
     json={
-        "model": "gpt-4o",
+        "model": "gpt-6.3-astra",
         "max_tokens": 512,
         "messages": [
             {

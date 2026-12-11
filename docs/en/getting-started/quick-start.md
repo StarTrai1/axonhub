@@ -28,7 +28,7 @@ Prepare a valid API key from an AI provider such as OpenAI or Anthropic.
 
 ### 3. Make Your First API Call
 
-AxonHub supports both OpenAI Chat Completions and Anthropic Messages APIs, allowing you to use your preferred API format to access any supported model.
+The examples use OpenAI Responses, Chat Completions and Anthropic Messages. For the first request, enable `gpt-6.3-astra` on a Responses or Codex channel that your API key can access.
 
 #### Using OpenAI API Format
 
@@ -41,13 +41,11 @@ client = OpenAI(
 )
 
 # Call OpenAI model
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[
-        {"role": "user", "content": "Hello, AxonHub!"}
-    ]
+response = client.responses.create(
+    model="gpt-6.3-astra",
+    input="Hello, AxonHub!"
 )
-print(response.choices[0].message.content)
+print(response.output_text)
 
 # Call Anthropic model using OpenAI API
 response = client.chat.completions.create(
@@ -92,7 +90,7 @@ response = requests.post(
         "X-API-Key": "your-axonhub-api-key"
     },
     json={
-        "model": "gpt-4o",
+        "model": "gpt-6.3-astra",
         "max_tokens": 512,
         "messages": [
             {

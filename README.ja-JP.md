@@ -293,12 +293,11 @@ client = OpenAI(
     api_key="your-axonhub-api-key"
 )
 
-response = client.chat.completions.create(
-    model="gpt-4o",
-    messages=[{"role": "user", "content": "Hello, AxonHub!"}]
+response = client.responses.create(
+    model="gpt-6.3-astra",
+    input="Hello, AxonHub!"
 )
-
-print(response.choices[0].message.content)
+print(response.output_text)
 ```
 
 設定の詳細とその他の API 例については、[ドキュメント一覧](docs/en/index.md)を参照してください。

@@ -13,6 +13,7 @@ type OpenAIResponsesProviderExtensions struct {
 }
 
 type OpenAIResponsesRequestExtensions struct {
+	ReasoningExperimental   json.RawMessage              `json:"-"`
 	NumericReasoningEffort  string                       `json:"-"`
 	ReasoningContext        string                       `json:"-"`
 	RawFields               map[string]json.RawMessage   `json:"-"`
@@ -63,6 +64,7 @@ func CloneProviderExtensions(src *ProviderExtensions) *ProviderExtensions {
 		cloned.OpenAIResponses = &OpenAIResponsesProviderExtensions{}
 		if src.OpenAIResponses.Request != nil {
 			cloned.OpenAIResponses.Request = &OpenAIResponsesRequestExtensions{
+				ReasoningExperimental:   cloneRawMessage(src.OpenAIResponses.Request.ReasoningExperimental),
 				ReasoningContext:        src.OpenAIResponses.Request.ReasoningContext,
 				NumericReasoningEffort:  src.OpenAIResponses.Request.NumericReasoningEffort,
 				RawFields:               cloneRawMessageMap(src.OpenAIResponses.Request.RawFields),

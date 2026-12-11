@@ -39,6 +39,13 @@ func (t *OutboundTransformer) transformCompactRequest(
 		return nil, fmt.Errorf("failed to marshal compact request: %w", err)
 	}
 
+	if shared.IsGPT63Astra(llmReq.Model) {
+		body, err = normalizeGPT6ResponsesBody(llmReq.Model, body, nil)
+		if err != nil {
+			return nil, fmt.Errorf("normalize compact request: %w", err)
+		}
+	}
+
 	headers := make(http.Header)
 	headers.Set("Content-Type", "application/json")
 	headers.Set("Accept", "application/json")

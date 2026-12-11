@@ -23,6 +23,15 @@ AxonHub 可以作为 OpenAI 接口的直接替代方案，使 Codex 能够通过
 
 兼容开关默认关闭。保存开启的配置时必须选择一个现存 Codex 渠道。即使开关关闭，也可以执行目录测试；测试失败不会阻止保存。目录结果只会过滤为当前调用者可见的模型；这不等于允许手工指定该模型，推理请求仍由现有权限链路检查。
 
+### 迁移到 GPT-6.3 Astra
+
+选择上游已开放 `gpt-6.3-astra` 的 Responses 或 Codex 渠道，刷新模型并核对项目及密钥的可用范围。下方配置将新会话指定为 Astra。已有的渠道映射、测试模型、计费设置和历史会话保持原值，恢复旧线程时请核对模型。
+
+- Codex 可用 `gpt-6.3-astra-fast`，公开 Responses 可设 `service_tier = "fast"`。对这款模型，网关把请求或渠道默认值中的 Ultrafast 转成 Fast，官方 Codex 出站使用 `priority`。请求和有序配置更新中的 `reasoning.mode = "pro"` 会移除。参见[官方迁移指南](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra)。
+- 固定推理强度支持 `low`、`medium`、`high`、`xhigh` 和 `max`。旧值 `none`、`minimal` 转为 `low`。使用[持久推理](https://developers.openai.com/api/docs/guides/persistent-reasoning)时，提供托管的 `clock` 工具并设置 `reasoning.experimental.persistent.deadline = "24h"`。网关会移除冲突的固定强度，默认不开启持久推理。
+- 工具调用、[音频输入](https://developers.openai.com/api/docs/guides/audio-understanding)和[视频引用](https://developers.openai.com/api/docs/guides/tools-video-understanding)使用 Responses。客户端管理的视频需要由客户端回答元数据和片段读取请求，网关不托管视频。
+- [公开模型](https://developers.openai.com/api/docs/models/gpt-6.3-astra)的上下文窗口为 1,050,000 token，输入上限 922,000，输出上限 128,000。Codex 以账号目录为准。内置 [Standard 和 Fast 价格](https://developers.openai.com/api/docs/pricing)覆盖 30 分钟缓存写入，以及输入超过 272,000 token 的整次请求计价。
+
 ### 选择模型目录使用的客户端版本
 
 在 Codex 渠道的请求头覆盖中，添加一条无条件的 `set` 操作，把 `Version` 设为 `0.160.0` 之类的版本号，即可固定目录查询所用的版本。没有合法的 `Version` 覆盖时，AxonHub 依次尝试从可识别的 Codex `User-Agent` 覆盖提取版本，再使用自动版本。客户端访问 `/codex/models` 时，如果显式传入合法的 `client_version`，本次请求优先使用该值。
@@ -38,6 +47,7 @@ AxonHub 启动时会访问 `registry.npmjs.org`，查询 `@openai/codex` 的 `la
    ```
 2. 编辑 `${HOME}/.codex/config.toml`，让 provider 和认证 API 都指向同一个 `/codex` 兼容入口：
    ```toml
+   model = "gpt-6.3-astra"
    model_provider = "openai"
    openai_base_url = "https://your-axonhub-host/codex"
    chatgpt_base_url = "https://your-axonhub-host/codex"
@@ -132,7 +142,7 @@ Codex 0.172.0 的原生 V2 压缩通过 `/codex/responses` 发送 `compaction_tr
 
 自定义网关的 HTTPS 基址以 `/codex` 结尾时，客户端可自动发现当前 API 密钥可见的模型。网关分别转发响应字段与流事件字段排除请求头，并保留缓存搜索和索引搜索设置。
 
-兼容性 CI 使用官方 Codex CLI 0.177.1，以 `gpt-6.2-sol` 运行，覆盖 PAT 认证、独立搜索、会话续接，以及 `codex exec --json` 的 `final_answer` 消息阶段。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
+兼容性 CI 使用官方 Codex CLI 0.177.1，以 `gpt-6.3-astra` 运行，覆盖 PAT 认证、独立搜索、会话续接，以及 `codex exec --json` 的 `final_answer` 消息阶段。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
 
 Codex 0.177.1 可从上游模型目录读取可选的 `model_messages.persistent_turn_budget` 回合时间预算。Responses 流会转发上游的 `safety_buffering_released` 元数据事件，CLI 收到后即可收起缓冲提示。
 
@@ -257,7 +267,7 @@ DevDay 的 Agents API 浏览器会话使用独立 `/v1/agents/sessions` 生命�
 
 目录记录 Standard 和 Fast 价格，包括超过 272,000 输入 token 的档位和 30 分钟缓存写入价。不修改现有计费配置；12 小时写入价和限时 Ultrafast 价格见[官方价表](https://developers.openai.com/api/docs/pricing)。本次不新增后台完成窗口折扣的处理。
 
-云端使用官方 Codex 0.169.0、两个模型 ID 和回环模拟提供方验证客户端传输，不代表生产账号已开通。
+6.2 发布时曾用官方 Codex 0.169.0 和两个模型 ID 做过回环验证。
 
 ## 搜索专用渠道
 

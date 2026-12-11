@@ -46,6 +46,7 @@ type streamAggregator struct {
 
 // aggregatedItem holds the accumulated state for an output item.
 type aggregatedItem struct {
+	videoCall        *Item
 	ID               string
 	Type             string
 	Status           string
@@ -298,6 +299,9 @@ func (a *streamAggregator) processEvent(ev *StreamEvent) {
 		if ev.Item != nil {
 			item.ID = ev.Item.ID
 			item.Type = ev.Item.Type
+			if len(ev.Item.rawVideoCall) > 0 {
+				item.videoCall = ev.Item
+			}
 			item.Role = ev.Item.Role
 			item.Phase = ev.Item.Phase
 			item.CallID = ev.Item.CallID
@@ -584,7 +588,14 @@ func (a *streamAggregator) processEvent(ev *StreamEvent) {
 				item = a.lastItemByOutputIndex(ev.OutputIndex)
 			}
 
+			if item == nil && len(ev.Item.rawVideoCall) > 0 {
+				a.processEvent(&StreamEvent{Type: StreamEventTypeOutputItemAdded, OutputIndex: ev.OutputIndex, Item: ev.Item})
+				return
+			}
 			if item != nil {
+				if len(ev.Item.rawVideoCall) > 0 {
+					item.videoCall = ev.Item
+				}
 				if ev.Item.Status != nil {
 					item.Status = *ev.Item.Status
 				}
@@ -775,6 +786,10 @@ func (a *streamAggregator) buildResponse() *Response {
 		}
 
 		for _, item := range items {
+			if item.videoCall != nil {
+				output = append(output, *item.videoCall)
+				continue
+			}
 			switch item.Type {
 			case "message":
 				// Convert aggregated content parts to []Item for Content.Items
