@@ -138,10 +138,9 @@ func GPT6EffectiveEffort(model, effort string, body []byte) string {
 	return NormalizeGPT6Effort(model, effort)
 }
 
-func astraSettingsNeedMigration(settings gjson.Result) bool {
-	return settings.Get("service_tier").String() == "ultrafast" ||
-		settings.Get("reasoning.mode").String() == "pro" ||
-		(settings.Get("reasoning.effort").Exists() && settings.Get("reasoning.experimental.persistent").IsObject())
+func astraSettingsNeedMigration(reasoning, tier gjson.Result) bool {
+	return tier.String() == "ultrafast" || reasoning.Get("mode").String() == "pro" ||
+		(reasoning.Get("effort").Exists() && reasoning.Get("experimental.persistent").IsObject())
 }
 
 func GPT6ResponsesNeedsNormalization(model string, body []byte) bool {
@@ -152,7 +151,7 @@ func GPT6ResponsesNeedsNormalization(model string, body []byte) bool {
 		return true
 	}
 	astra := IsGPT63Astra(model)
-	if astra && astraSettingsNeedMigration(gjson.ParseBytes(body)) {
+	if astra && astraSettingsNeedMigration(gjson.GetBytes(body, "reasoning"), gjson.GetBytes(body, "service_tier")) {
 		return true
 	}
 	effort := gjson.GetBytes(body, "reasoning.effort").String()
@@ -161,7 +160,7 @@ func GPT6ResponsesNeedsNormalization(model string, body []byte) bool {
 	}
 	for _, item := range gjson.GetBytes(body, "input").Array() {
 		if item.Get("type").String() == "configuration_update" {
-			if astra && astraSettingsNeedMigration(item) {
+			if astra && astraSettingsNeedMigration(item.Get("reasoning"), item.Get("service_tier")) {
 				return true
 			}
 			updated := item.Get("reasoning.effort").String()

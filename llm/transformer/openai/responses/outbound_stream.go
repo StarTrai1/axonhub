@@ -285,7 +285,7 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 	}
 	// Forward video calls and the rest of their turn without reducing them
 	// to text or dropping the IDs the client needs to supply the results.
-	if streamEvent.Item != nil && len(streamEvent.Item.rawVideoCall) > 0 {
+	if streamEvent.Item != nil && len(streamEvent.Item.RawVideoCall) > 0 {
 		s.nativePassthrough = true
 	}
 	if streamEvent.Response != nil && hasVideoCalls(streamEvent.Response.Output) {

@@ -19,7 +19,7 @@ func normalizeGPT6ResponsesBody(model string, body, sourceBody []byte) ([]byte, 
 	astra := shared.IsGPT63Astra(model)
 	if astra {
 		var err error
-		body, err = migrateAstraSettings(body, "", gjson.ParseBytes(body))
+		body, err = migrateAstraSettings(body, "", gjson.GetBytes(body, "reasoning"), gjson.GetBytes(body, "service_tier"))
 		if err != nil {
 			return nil, err
 		}
@@ -31,7 +31,7 @@ func normalizeGPT6ResponsesBody(model string, body, sourceBody []byte) ([]byte, 
 		prefix := "input." + strconv.Itoa(index) + "."
 		if astra {
 			var err error
-			body, err = migrateAstraSettings(body, prefix, item)
+			body, err = migrateAstraSettings(body, prefix, item.Get("reasoning"), item.Get("service_tier"))
 			if err != nil {
 				return nil, err
 			}
@@ -61,21 +61,21 @@ func normalizeGPT6ResponsesBody(model string, body, sourceBody []byte) ([]byte, 
 
 // Apply only the settings made incompatible by the model switch. Historical
 // tool payloads and arbitrary fields outside configuration updates stay intact.
-func migrateAstraSettings(body []byte, prefix string, settings gjson.Result) ([]byte, error) {
+func migrateAstraSettings(body []byte, prefix string, reasoning, tier gjson.Result) ([]byte, error) {
 	var err error
-	if settings.Get("reasoning.mode").String() == "pro" {
+	if reasoning.Get("mode").String() == "pro" {
 		body, err = sjson.DeleteBytes(body, prefix+"reasoning.mode")
 		if err != nil {
 			return nil, err
 		}
 	}
-	if settings.Get("reasoning.effort").Exists() && settings.Get("reasoning.experimental.persistent").IsObject() {
+	if reasoning.Get("effort").Exists() && reasoning.Get("experimental.persistent").IsObject() {
 		body, err = sjson.DeleteBytes(body, prefix+"reasoning.effort")
 		if err != nil {
 			return nil, err
 		}
 	}
-	if settings.Get("service_tier").String() == "ultrafast" {
+	if tier.String() == "ultrafast" {
 		return sjson.SetBytes(body, prefix+"service_tier", "fast")
 	}
 	return body, nil

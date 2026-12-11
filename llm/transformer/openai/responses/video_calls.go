@@ -10,13 +10,18 @@ type indexedVideoCall struct {
 }
 
 func hasVideoCalls(output []Item) bool {
-	return slices.ContainsFunc(output, func(item Item) bool { return len(item.rawVideoCall) > 0 })
+	for i := range output {
+		if len(output[i].RawVideoCall) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func videoCalls(output []Item) []indexedVideoCall {
 	var calls []indexedVideoCall
 	for i := range output {
-		if len(output[i].rawVideoCall) > 0 {
+		if len(output[i].RawVideoCall) > 0 {
 			calls = append(calls, indexedVideoCall{Index: i, Item: output[i]})
 		}
 	}

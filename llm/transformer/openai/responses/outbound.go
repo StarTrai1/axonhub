@@ -540,8 +540,8 @@ func (t *OutboundTransformer) transformStandardResponse(
 		}
 	}
 
-	if hasVideoCalls(resp.Output) {
-		llmResp.TransformerMetadata[videoCallsKey] = videoCalls(resp.Output)
+	if calls := videoCalls(resp.Output); len(calls) > 0 {
+		llmResp.TransformerMetadata[videoCallsKey] = calls
 	}
 	msg := convertOutputToMessage(resp.Output, llmResp.TransformerMetadata)
 
