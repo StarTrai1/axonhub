@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/samber/lo"
 	"github.com/stretchr/testify/require"
@@ -71,7 +72,8 @@ func TestCheckpointProtocolSummaryStreamContinuation(t *testing.T) {
 					policy := handlers.SystemService.RetryPolicyOrDefault(ctx)
 					policy.Enabled, policy.MaxChannelRetries, policy.MaxSingleChannelRetries, policy.RetryDelayMs = true, 0, 4, 0
 					require.NoError(t, handlers.SystemService.SetRetryPolicy(ctx, policy))
-					gateway := responsesIntegrationGateway(t, client, handlers, project)
+					// Match the HTTP turn budget for the nested summary and retry chain.
+					gateway := responsesIntegrationGateway(t, client, handlers, project, 10*time.Second)
 					prefix := fmt.Sprintf(`{"model":%q,"stream":false,"prompt_cache_key":"stable-cache","client_metadata":{"thread_id":"nested-thread","x-codex-window-id":"nested-window"},"input":[`, model)
 					user := `{"type":"message","role":"user","content":"retained-user-canary","internal_chat_message_metadata_passthrough":{"content_token_count":5}}`
 					status, response := responsesIntegrationPost(t, gateway, "/v1/responses", prefix+user+`,{"role":"assistant","content":"ancestor-detail-canary"},{"type":"compaction_trigger"}]}`)
