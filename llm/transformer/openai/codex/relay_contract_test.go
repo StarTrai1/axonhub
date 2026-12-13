@@ -9,6 +9,7 @@ import (
 
 	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/httpclient"
+	"github.com/looplj/axonhub/llm/transformer"
 	"github.com/looplj/axonhub/llm/transformer/openai/responses"
 )
 
@@ -69,4 +70,29 @@ func TestThirdPartyModelCatalogDetectsPublicList(t *testing.T) {
 		_, err := ParseThirdPartyModelCatalog([]byte(body))
 		require.Error(t, err)
 	}
+}
+
+func TestOfficialCodexInlineAudio(t *testing.T) {
+	const raw = `{"model":"gpt-6.3-astra","input":[{"role":"user","content":[{"type":"input_audio","input_audio":{"format":"wav","data":"AQ=="},"future":1},{"type":"input_audio","file_id":"file_a"}]},{"type":"function_call_output","output":{"input_audio":{"format":"wav","data":"Ag=="}}}]}`
+	body := []byte(raw)
+	request := &httpclient.Request{Body: body, JSONBody: body, Headers: http.Header{responses.ResponsesLiteHeader: {"true"}}}
+	official := &OutboundTransformer{official: true}
+	wire := official.normalizeResponsesContract(request)
+	require.Equal(t, raw, string(request.Body))
+	require.Equal(t, wire.Body, wire.JSONBody)
+	require.JSONEq(t, `{"type":"input_audio","audio_url":"data:audio/wav;base64,AQ==","future":1}`, gjson.GetBytes(wire.Body, "input.0.content.0").Raw)
+	for _, path := range []string{"input.0.content.1", "input.1"} {
+		require.JSONEq(t, gjson.Get(raw, path).Raw, gjson.GetBytes(wire.Body, path).Raw)
+	}
+	require.Equal(t, wire.Body, official.normalizeResponsesContract(wire).Body)
+	relay := (&OutboundTransformer{}).normalizeResponsesContract(request)
+	require.JSONEq(t, gjson.Get(raw, "input").Raw, gjson.GetBytes(relay.Body, "input").Raw)
+}
+
+func TestOfficialCodexRejectsChatVideoURL(t *testing.T) {
+	request := &llm.Request{Model: "gpt-6.3-astra", APIFormat: llm.APIFormatOpenAIChatCompletion, Messages: []llm.Message{{
+		Role: "user", Content: llm.MessageContent{MultipleContent: []llm.MessageContentPart{{Type: "video_url", VideoURL: &llm.VideoURL{URL: "https://example.test/video.mp4"}}}},
+	}}}
+	_, err := (&OutboundTransformer{official: true}).TransformRequest(t.Context(), request)
+	require.ErrorIs(t, err, transformer.ErrUnsupportedConversion)
 }

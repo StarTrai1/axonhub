@@ -172,6 +172,8 @@ func (s *Stop) UnmarshalJSON(data []byte) error {
 type Message struct {
 	// user, assistant, system, tool, developer
 	Role string `json:"role,omitempty"`
+	// Some Chat upstreams explicitly identify assistant commentary.
+	Phase *string `json:"phase,omitempty"`
 	// Content of the message.
 	// string or []ContentPart, be careful about the omitzero tag, it required.
 	// Some framework may depended on the behavior, we should not response the field if not present.

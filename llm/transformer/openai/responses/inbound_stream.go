@@ -363,6 +363,10 @@ func (s *responsesInboundStream) Next() bool {
 		}
 
 		// Handle tool calls
+		if s.hasMessageItemStarted && chunk.APIFormat == llm.APIFormatOpenAIChatCompletion {
+			hasTools := choice.Delta != nil && len(choice.Delta.ToolCalls) > 0
+			s.currentMessagePhase = chatMessagePhase(s.currentMessagePhase, hasTools, choice.FinishReason)
+		}
 		if choice.Delta != nil && len(choice.Delta.ToolCalls) > 0 {
 			if err := s.handleToolCalls(choice.Delta.ToolCalls); err != nil {
 				s.err = err

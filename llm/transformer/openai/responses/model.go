@@ -657,9 +657,10 @@ func (item *Item) UnmarshalJSON(data []byte) error {
 	type itemAlias Item
 	raw := struct {
 		itemAlias
-		Arguments json.RawMessage `json:"arguments"`
-		VideoURL  json.RawMessage `json:"video_url"`
-		Output    json.RawMessage `json:"output"`
+		Arguments  json.RawMessage `json:"arguments"`
+		InputAudio json.RawMessage `json:"input_audio"`
+		VideoURL   json.RawMessage `json:"video_url"`
+		Output     json.RawMessage `json:"output"`
 	}{}
 
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -667,6 +668,17 @@ func (item *Item) UnmarshalJSON(data []byte) error {
 	}
 
 	*item = Item(raw.itemAlias)
+	if item.Type == "input_audio" && item.AudioURL == nil && item.FileID == nil && len(raw.InputAudio) > 0 {
+		var audio llm.InputAudio
+		if err := json.Unmarshal(raw.InputAudio, &audio); err != nil {
+			return fmt.Errorf("invalid input_audio: %w", err)
+		}
+		url := InlineAudioURL(audio.Format, audio.Data)
+		if url == "" {
+			return errors.New("input_audio requires data and a supported format")
+		}
+		item.AudioURL = &url
+	}
 	if item.Type == "video_read_call" || item.Type == "video_metadata_call" {
 		item.RawVideoCall = cloneRaw(data)
 	}

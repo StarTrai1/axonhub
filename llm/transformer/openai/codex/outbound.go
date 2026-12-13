@@ -230,6 +230,18 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, llmReq *llm.
 	if llmReq.RequestType == llm.RequestTypeImage {
 		return nil, fmt.Errorf("%w: Images requests require a native Images endpoint configuration", transformer.ErrInvalidRequest)
 	}
+	if t.isOfficialCodex() && llmReq.APIFormat == llm.APIFormatOpenAIChatCompletion {
+		for _, message := range llmReq.Messages {
+			if message.Role != "user" {
+				continue
+			}
+			for _, part := range message.Content.MultipleContent {
+				if part.Type == "video_url" {
+					return nil, fmt.Errorf("%w: Codex requires a Responses input_video_reference for video_url", transformer.ErrUnsupportedConversion)
+				}
+			}
+		}
+	}
 
 	rawSessionID := ""
 	rawOriginator := ""

@@ -113,3 +113,23 @@ func TestAstra63CompactMigratesLegacySettings(t *testing.T) {
 	require.Equal(t, "30m", gjson.GetBytes(wire.Body, "prompt_cache_options.ttl").String())
 	require.JSONEq(t, `{"effort":"low"}`, gjson.GetBytes(wire.Body, "input.1.reasoning").Raw)
 }
+
+func TestAstra63SnapshotPreservesIDAndInlineAudio(t *testing.T) {
+	const model = "gpt-6.3-astra-2026-12-11"
+	body := []byte(`{"model":"` + model + `","temperature":0.7,"top_p":0.2,"reasoning":{"effort":"minimal"},"input":[{"role":"user","content":[{"type":"input_audio","input_audio":{"format":"mp3","data":"AA=="}}]}]}`)
+	raw := &httpclient.Request{Body: body}
+	req, err := NewInboundTransformer().TransformRequest(t.Context(), raw)
+	require.NoError(t, err)
+	req.RawRequest = raw
+	out, err := NewOutboundTransformer("https://example.test/v1", "synthetic")
+	require.NoError(t, err)
+	wire, err := out.TransformRequest(t.Context(), req)
+	require.NoError(t, err)
+	require.False(t, out.AllowPassThroughBody(t.Context(), req, wire))
+	got := gjson.ParseBytes(wire.Body)
+	require.Equal(t, model, got.Get("model").String())
+	require.Equal(t, "low", got.Get("reasoning.effort").String())
+	require.False(t, got.Get("temperature").Exists())
+	require.False(t, got.Get("top_p").Exists())
+	require.Equal(t, "data:audio/mpeg;base64,AA==", got.Get("input.0.content.0.audio_url").String())
+}

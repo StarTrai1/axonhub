@@ -1204,15 +1204,35 @@ func convertOutputToMessage(output []Item, transformerMetadata map[string]any) l
 	return msg
 }
 
+// InlineAudioURL adapts Chat Completions audio data to a Responses content part.
+func InlineAudioURL(format, data string) string {
+	if data == "" {
+		return ""
+	}
+	switch strings.ToLower(format) {
+	case "wav":
+		return "data:audio/wav;base64," + data
+	case "mp3", "mpeg":
+		return "data:audio/mpeg;base64," + data
+	default:
+		return ""
+	}
+}
+
 func responsesAudioItem(part llm.MessageContentPart) Item {
 	audio := part.InputAudio
 	url := audio.URL
 	if url == "" && audio.Data != "" {
 		mime := audio.MIMEType
 		if mime == "" {
-			mime = "audio/" + audio.Format
+			url = InlineAudioURL(audio.Format, audio.Data)
+			if url == "" {
+				mime = "audio/" + audio.Format
+			}
 		}
-		url = "data:" + mime + ";base64," + audio.Data
+		if url == "" {
+			url = "data:" + mime + ";base64," + audio.Data
+		}
 	}
 	return Item{Type: "input_audio", AudioURL: lo.EmptyableToPtr(url), FileID: lo.EmptyableToPtr(audio.FileID), PromptCacheBreakpoint: part.PromptCacheBreakpoint}
 }

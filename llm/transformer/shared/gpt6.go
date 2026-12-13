@@ -2,6 +2,7 @@ package shared
 
 import (
 	"strings"
+	"time"
 
 	"github.com/tidwall/gjson"
 
@@ -27,14 +28,18 @@ func IsGPT62Model(model string) bool {
 	}
 }
 
-// IsGPT63Astra includes the gateway's local Fast alias for endpoint selection.
+// IsGPT63Astra recognizes dated snapshots without rewriting the requested ID.
 func IsGPT63Astra(model string) bool {
-	switch strings.ToLower(strings.TrimSpace(model)) {
-	case "gpt-6.3-astra", "gpt-6.3-astra-fast":
+	model = strings.ToLower(strings.TrimSpace(model))
+	if model == "gpt-6.3-astra" || model == "gpt-6.3-astra-fast" {
 		return true
-	default:
+	}
+	date, ok := strings.CutPrefix(model, "gpt-6.3-astra-")
+	if !ok || len(date) != len(time.DateOnly) {
 		return false
 	}
+	_, err := time.Parse(time.DateOnly, date)
+	return err == nil
 }
 
 // UsesGPT62Contract identifies the models sharing the 6.2 prefix, tool and cache rules.

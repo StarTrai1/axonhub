@@ -3,6 +3,7 @@ package codex
 import (
 	"bytes"
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/tidwall/gjson"
@@ -32,7 +33,7 @@ func (t *OutboundTransformer) normalizeResponsesContract(request *httpclient.Req
 	}
 	body := request.Body
 	if t.isOfficialCodex() {
-		body = stripOfficialGPT62CacheOptions(body)
+		body = normalizeInlineAudio(stripOfficialGPT62CacheOptions(body))
 		if strings.EqualFold(request.Headers.Get(responses.ResponsesLiteHeader), "true") {
 			if bytes.Equal(body, request.Body) {
 				return request
@@ -54,6 +55,34 @@ func (t *OutboundTransformer) normalizeResponsesContract(request *httpclient.Req
 		body, _ = sjson.SetBytes(body, "parallel_tool_calls", true)
 	}
 	return withResponsesContractBody(request, body)
+}
+
+// Body passthrough can bypass the typed Responses conversion. Only adapt
+// message content, keeping tool arguments and other opaque data untouched.
+func normalizeInlineAudio(body []byte) []byte {
+	if !bytes.Contains(body, []byte(`"input_audio"`)) {
+		return body
+	}
+	for i, item := range gjson.GetBytes(body, "input").Array() {
+		if kind := item.Get("type").String(); kind != "" && kind != "message" {
+			continue
+		}
+		for j, part := range item.Get("content").Array() {
+			if part.Get("type").String() != "input_audio" || part.Get("audio_url").Exists() || part.Get("file_id").Exists() {
+				continue
+			}
+			url := responses.InlineAudioURL(part.Get("input_audio.format").String(), part.Get("input_audio.data").String())
+			if url == "" {
+				continue
+			}
+			path := "input." + strconv.Itoa(i) + ".content." + strconv.Itoa(j)
+			updated, err := sjson.SetBytes(body, path+".audio_url", url)
+			if err == nil {
+				body, _ = sjson.DeleteBytes(updated, path+".input_audio")
+			}
+		}
+	}
+	return body
 }
 
 func stripOfficialGPT62CacheOptions(body []byte) []byte {

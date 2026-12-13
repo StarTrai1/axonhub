@@ -138,3 +138,12 @@ func TestCodex172CatalogRetainsDaybreakAvailability(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, raw, string(filtered))
 }
+
+func TestCodex1774CatalogPreservesAstraCapabilities(t *testing.T) {
+	const astra = `{"slug":"gpt-6.3-astra","supported_reasoning_levels":[{"effort":"ultra"},{"effort":"persistent"}],"experimental_supported_tools":["clock"],"additional_speed_tiers":["fast"],"input_modalities":["text","image","audio"]}`
+	catalog, err := ParseCodexCatalog([]byte(`{"models":[{"slug":"private"},` + astra + `]}`))
+	require.NoError(t, err)
+	filtered, err := catalog.Intersect([]string{"gpt-6.3-astra"})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"models":[`+astra+`]}`, string(filtered))
+}

@@ -1422,6 +1422,21 @@ func attachAnnotationsToFirstTextItem(items []Item, annotations []llm.Annotation
 	return items, true
 }
 
+// Chat streams often tell us the purpose of the text only when it ends.
+// Leave incomplete responses and provider-supplied phases untouched.
+func chatMessagePhase(phase *string, hasTools bool, finish *string) *string {
+	if phase != nil {
+		return phase
+	}
+	if hasTools || lo.FromPtr(finish) == "tool_calls" {
+		return lo.ToPtr("commentary")
+	}
+	if lo.FromPtr(finish) == "stop" {
+		return lo.ToPtr("final_answer")
+	}
+	return nil
+}
+
 // convertToResponsesAPIResponse converts llm.Response to Responses API Response.
 func convertToResponsesAPIResponse(chatResp *llm.Response) *Response {
 	resp := &Response{
@@ -1455,6 +1470,11 @@ func convertToResponsesAPIResponse(chatResp *llm.Response) *Response {
 			continue
 		}
 
+		if chatResp.APIFormat == llm.APIFormatOpenAIChatCompletion {
+			messageCopy := *message
+			messageCopy.Phase = chatMessagePhase(message.Phase, len(message.ToolCalls) > 0, choice.FinishReason)
+			message = &messageCopy
+		}
 		messageItemID := message.ID
 		if messageItemID == "" {
 			messageItemID = generateItemID()

@@ -156,6 +156,7 @@ func (m Message) ToLLMMessage() llm.Message {
 	m = normalizeChatThinkingParts(m)
 	msg := llm.Message{
 		Role:               m.Role,
+		Phase:              m.Phase,
 		Name:               m.Name,
 		Refusal:            m.Refusal,
 		ToolCallID:         m.ToolCallID,
