@@ -27,17 +27,21 @@ const (
 	generationKey = "interactions.generation_config"
 )
 
-var _ transformer.Inbound = (*InboundTransformer)(nil)
-var _ transformer.PassThroughBodyPolicy = (*OutboundTransformer)(nil)
-var _ transformer.PassThroughResponsePolicy = (*OutboundTransformer)(nil)
+var (
+	_ transformer.Inbound                   = (*InboundTransformer)(nil)
+	_ transformer.PassThroughBodyPolicy     = (*OutboundTransformer)(nil)
+	_ transformer.PassThroughResponsePolicy = (*OutboundTransformer)(nil)
+)
 
 func NewInboundTransformer() *InboundTransformer { return &InboundTransformer{} }
 func (t *OutboundTransformer) AllowPassThroughBody(context.Context, *llm.Request, *httpclient.Request) bool {
 	return false
 }
+
 func (t *OutboundTransformer) AllowPassThroughResponse(context.Context, *llm.Request, *httpclient.Request) bool {
 	return false
 }
+
 func (t *InboundTransformer) TransformRequest(ctx context.Context, h *httpclient.Request) (result *llm.Request, err error) {
 	defer func() {
 		if err != nil {
@@ -251,6 +255,7 @@ func (t *InboundTransformer) TransformRequest(ctx context.Context, h *httpclient
 	}
 	return r, nil
 }
+
 func (t *InboundTransformer) TransformResponse(ctx context.Context, r *llm.Response) (*httpclient.Response, error) {
 	if r == nil {
 		return nil, fmt.Errorf("%w: nil response", transformer.ErrInvalidResponse)
@@ -265,6 +270,7 @@ func (t *InboundTransformer) TransformResponse(ctx context.Context, r *llm.Respo
 	}
 	return &httpclient.Response{StatusCode: http.StatusOK, Headers: http.Header{"Content-Type": []string{"application/json"}}, Body: body}, nil
 }
+
 func (t *InboundTransformer) TransformError(ctx context.Context, e error) *httpclient.Error {
 	var upstream *httpclient.Error
 	if errors.As(e, &upstream) {

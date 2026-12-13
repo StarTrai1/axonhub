@@ -28,6 +28,7 @@ func transformerForTest(t *testing.T) *OutboundTransformer {
 	}
 	return o
 }
+
 func TestStatelessMultiTurn(t *testing.T) {
 	ctx := context.Background()
 	in := NewInboundTransformer()
@@ -66,6 +67,7 @@ func TestStatelessMultiTurn(t *testing.T) {
 		t.Fatal("passthrough must be disabled")
 	}
 }
+
 func TestRejectStateAndBuiltinTools(t *testing.T) {
 	in := NewInboundTransformer()
 	for _, field := range []string{`"previous_interaction_id":"id"`, `"agent":"agent"`, `"agent_config":{}`, `"background":true`, `"store":true`, `"tools":[{"type":"google_search"}]`} {
@@ -79,6 +81,7 @@ func TestRejectStateAndBuiltinTools(t *testing.T) {
 		t.Fatal("accepted outbound built-in")
 	}
 }
+
 func TestMediaAndVideoTasks(t *testing.T) {
 	ctx := context.Background()
 	o := transformerForTest(t)
@@ -155,6 +158,7 @@ func TestConcurrentCredentialsAndEndpoints(t *testing.T) {
 	}
 	wg.Wait()
 }
+
 func TestEndpointNormalization(t *testing.T) {
 	for _, tc := range []struct{ base, path, want string }{{"https://generativelanguage.googleapis.com", "", "https://generativelanguage.googleapis.com/v1beta/interactions"}, {"https://example.test/v1beta", "", "https://example.test/v1beta/interactions"}, {"https://example.test", "custom", "https://example.test/custom"}} {
 		o, e := NewOutboundTransformerWithConfig(Config{BaseURL: tc.base, EndpointPath: tc.path})
@@ -167,6 +171,7 @@ func TestEndpointNormalization(t *testing.T) {
 		}
 	}
 }
+
 func TestMediaRegressions(t *testing.T) {
 	ctx := context.Background()
 	o := transformerForTest(t)
@@ -306,6 +311,7 @@ func TestFunctionStreamingAndAggregation(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
 func TestStreamErrors(t *testing.T) {
 	o := transformerForTest(t)
 	for _, events := range [][]*httpclient.StreamEvent{{sse(event{Type: "error", Error: encoded(map[string]any{"message": "bad"})})}, {sse(event{Type: "interaction.created", Interaction: &interaction{ID: "id"}})}} {

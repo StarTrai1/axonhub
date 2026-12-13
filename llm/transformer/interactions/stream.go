@@ -161,9 +161,11 @@ func (a *accumulator) apply(h *httpclient.StreamEvent) (*llm.Response, error) {
 	}
 	return nil, nil
 }
+
 func chunk(i interaction, m llm.Message) *llm.Response {
 	return &llm.Response{ID: i.ID, Model: i.Model, Object: "chat.completion.chunk", Choices: []llm.Choice{{Delta: &m}}}
 }
+
 func (a *accumulator) complete() interaction {
 	if len(a.i.Steps) == 0 {
 		for _, n := range slices.Sorted(maps.Keys(a.steps)) {
@@ -211,6 +213,7 @@ func (s *outboundStream) Close() error           { return s.source.Close() }
 func (t *OutboundTransformer) TransformStream(ctx context.Context, req *httpclient.Request, s streams.Stream[*httpclient.StreamEvent]) (streams.Stream[*llm.Response], error) {
 	return &outboundStream{source: s}, nil
 }
+
 func (t *OutboundTransformer) AggregateStreamChunks(ctx context.Context, req *httpclient.Request, cs []*httpclient.StreamEvent) ([]byte, llm.ResponseMeta, error) {
 	var a accumulator
 	for _, c := range cs {
@@ -252,6 +255,7 @@ type inboundStream struct {
 func sse(e event) *httpclient.StreamEvent {
 	return &httpclient.StreamEvent{Type: e.Type, Data: encoded(e)}
 }
+
 func (s *inboundStream) Next() bool {
 	for len(s.queue) == 0 && s.err == nil {
 		if !s.source.Next() {
@@ -358,6 +362,7 @@ func (s *inboundStream) Next() bool {
 	s.queue = s.queue[1:]
 	return true
 }
+
 func (s *inboundStream) finish() {
 	if s.terminal {
 		return
@@ -376,12 +381,14 @@ func (s *inboundStream) finish() {
 	}
 	s.queue = append(s.queue, sse(event{Type: "interaction.completed", Interaction: &interaction{ID: s.id, Model: s.model, Object: "interaction", Status: status, Usage: s.usage}}))
 }
+
 func (s *inboundStream) start(st step) int {
 	n := s.index
 	s.index++
 	s.queue = append(s.queue, sse(event{Type: "step.start", Index: n, Step: &st}))
 	return n
 }
+
 func (s *inboundStream) delta(n int, d any) {
 	s.queue = append(s.queue, sse(event{Type: "step.delta", Index: n, Delta: encoded(d)}))
 }
@@ -391,6 +398,7 @@ func (s *inboundStream) Close() error                     { return s.source.Clos
 func (t *InboundTransformer) TransformStream(ctx context.Context, s streams.Stream[*llm.Response]) (streams.Stream[*httpclient.StreamEvent], error) {
 	return &inboundStream{source: s}, nil
 }
+
 func (t *InboundTransformer) AggregateStreamChunks(ctx context.Context, cs []*httpclient.StreamEvent) ([]byte, llm.ResponseMeta, error) {
 	return (&OutboundTransformer{}).AggregateStreamChunks(ctx, nil, cs)
 }

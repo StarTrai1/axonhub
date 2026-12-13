@@ -38,8 +38,10 @@ type Config struct {
 }
 type OutboundTransformer struct{ config Config }
 
-var _ transformer.Outbound = (*OutboundTransformer)(nil)
-var _ transformer.VideoTaskOutbound = (*OutboundTransformer)(nil)
+var (
+	_ transformer.Outbound          = (*OutboundTransformer)(nil)
+	_ transformer.VideoTaskOutbound = (*OutboundTransformer)(nil)
+)
 
 func NewOutboundTransformerWithConfig(c Config) (*OutboundTransformer, error) {
 	if c.BaseURL == "" {
@@ -98,6 +100,7 @@ func (t *OutboundTransformer) transport(ctx context.Context, method, id string) 
 	}
 	return &httpclient.Request{Method: method, URL: target, Auth: a, Headers: http.Header{"Content-Type": []string{"application/json"}}, ContentType: "application/json", APIFormat: string(t.APIFormat()), RequestType: string(llm.RequestTypeChat), SkipInboundQueryMerge: true}, nil
 }
+
 func (t *OutboundTransformer) TransformRequest(ctx context.Context, r *llm.Request) (*httpclient.Request, error) {
 	if r == nil {
 		return nil, fmt.Errorf("%w: nil request", transformer.ErrInvalidRequest)
@@ -122,12 +125,14 @@ func (t *OutboundTransformer) TransformRequest(ctx context.Context, r *llm.Reque
 	}
 	return h, nil
 }
+
 func (t *OutboundTransformer) TransformResponse(ctx context.Context, r *httpclient.Response) (*llm.Response, error) {
 	if r == nil {
 		return nil, fmt.Errorf("%w: nil response", transformer.ErrInvalidResponse)
 	}
 	return decodeResponse(r.Body, r.Request)
 }
+
 func (t *OutboundTransformer) BuildGetVideoTaskRequest(ctx context.Context, id string) (*httpclient.Request, error) {
 	r, e := t.transport(ctx, http.MethodGet, id)
 	if r != nil {
@@ -135,6 +140,7 @@ func (t *OutboundTransformer) BuildGetVideoTaskRequest(ctx context.Context, id s
 	}
 	return r, e
 }
+
 func (t *OutboundTransformer) BuildDeleteVideoTaskRequest(ctx context.Context, id string) (*httpclient.Request, error) {
 	r, e := t.transport(ctx, http.MethodDelete, id)
 	if r != nil {
@@ -142,12 +148,14 @@ func (t *OutboundTransformer) BuildDeleteVideoTaskRequest(ctx context.Context, i
 	}
 	return r, e
 }
+
 func (t *OutboundTransformer) ParseGetVideoTaskResponse(ctx context.Context, r *httpclient.Response) (*llm.Response, error) {
 	if r == nil {
 		return nil, fmt.Errorf("%w: nil video response", transformer.ErrInvalidResponse)
 	}
 	return decodeResponse(r.Body, &httpclient.Request{RequestType: string(llm.RequestTypeVideo)})
 }
+
 func (t *OutboundTransformer) TransformError(ctx context.Context, e *httpclient.Error) *llm.ResponseError {
 	if e == nil {
 		return &llm.ResponseError{StatusCode: 500}

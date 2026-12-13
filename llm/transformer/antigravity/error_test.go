@@ -74,7 +74,7 @@ func TestTransformError_SanitizesClientIdentityAndPreservesCause(t *testing.T) {
 			if tc.code != "" {
 				require.Equal(t, "RESOURCE_EXHAUSTED", converted.Detail.Type)
 			}
-			wrapped := fmt.Errorf("provider: %w", converted)
+			wrapped := fmt.Errorf("provider: %w", error(converted))
 			var original *httpclient.Error
 			require.ErrorAs(t, wrapped, &original)
 			require.Same(t, raw, original)

@@ -35,6 +35,7 @@ func media(kind, u, mime string) content {
 	}
 	return c
 }
+
 func contents(m llm.MessageContent) ([]content, error) {
 	var out []content
 	if m.Content != nil {
@@ -68,6 +69,7 @@ func contents(m llm.MessageContent) ([]content, error) {
 	}
 	return out, nil
 }
+
 func messageContent(cs []content) (llm.MessageContent, error) {
 	var out llm.MessageContent
 	for _, c := range cs {
@@ -194,6 +196,7 @@ func toSteps(ms []llm.Message) ([]step, string, error) {
 	}
 	return out, strings.Join(systems, "\n"), nil
 }
+
 func fromSteps(ss []step) ([]llm.Message, error) {
 	var out []llm.Message
 	for _, s := range ss {
@@ -252,6 +255,7 @@ func fromSteps(ss []step) ([]llm.Message, error) {
 	}
 	return out, nil
 }
+
 func toWire(r *llm.Request) (wireRequest, error) {
 	w := wireRequest{Model: r.Model, Stream: r.Stream, Generation: map[string]any{}}
 	if strings.TrimSpace(r.Model) == "" {
@@ -503,6 +507,7 @@ func decodeResponse(b []byte, req *httpclient.Request) (*llm.Response, error) {
 	}
 	return unified(i, req)
 }
+
 func unified(i interaction, req *httpclient.Request) (*llm.Response, error) {
 	if req == nil || req.RequestType != string(llm.RequestTypeVideo) {
 		switch i.Status {

@@ -30,7 +30,7 @@ func TestTransformError_PrefersDetailAndRetainsCauseHeaders(t *testing.T) {
 		Cause:      fmt.Errorf("upstream: %w", raw),
 	}
 	adapter := NewInboundTransformer()
-	result := adapter.TransformError(t.Context(), fmt.Errorf("pipeline: %w", normalized))
+	result := adapter.TransformError(t.Context(), fmt.Errorf("pipeline: %w", error(normalized)))
 	require.Equal(t, http.StatusTooManyRequests, result.StatusCode)
 	require.JSONEq(t, `{"error":{"message":"sanitized message","type":"RESOURCE_EXHAUSTED","code":"429"}}`, string(result.Body))
 	require.Equal(t, "30", result.Headers.Get("Retry-After"))
