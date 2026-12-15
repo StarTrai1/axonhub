@@ -856,7 +856,7 @@ func extractUserContentBlocks(msg llm.Message) []MessageContentBlock {
 		})
 	} else if len(msg.Content.MultipleContent) > 0 {
 		for _, part := range msg.Content.MultipleContent {
-			if part.Type == "text" && part.Text != nil {
+			if part.Type == "text" && part.Text != nil && *part.Text != "" {
 				blocks = append(blocks, MessageContentBlock{
 					Type:         "text",
 					Text:         part.Text,
@@ -1122,7 +1122,7 @@ func convertToAnthropicTrivialContent(content llm.MessageContent) *MessageConten
 		for _, part := range content.MultipleContent {
 			switch part.Type {
 			case "text":
-				if part.Text != nil {
+				if part.Text != nil && *part.Text != "" {
 					blocks = append(blocks, MessageContentBlock{
 						Type:         "text",
 						Text:         part.Text,
@@ -1246,7 +1246,7 @@ func convertMultiplePartContent(msg llm.Message) (MessageContent, bool) {
 				appendOrdered(part.TransformerMetadata, block)
 			}
 		case "text":
-			if part.Text != nil {
+			if part.Text != nil && *part.Text != "" {
 				appendOrdered(part.TransformerMetadata, MessageContentBlock{
 					Type:         "text",
 					Text:         part.Text,
