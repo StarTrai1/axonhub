@@ -16,6 +16,24 @@ import (
 	"github.com/looplj/axonhub/llm/transformer/shared"
 )
 
+func TestChatNestedReasoningEffort(t *testing.T) {
+	for _, tc := range []struct{ fields, want string }{
+		{`"reasoning":{"effort":"high"}`, "high"},
+		{`"reasoning":{"effort":"high"},"reasoning_effort":"low"`, "low"},
+		{`"reasoning":{"effort":true}`, ""},
+		{`"reasoning":{"effort":"high"},"thinking":{"type":"disabled"}`, "none"},
+	} {
+		body := `{"model":"test","messages":[{"role":"user","content":"hello"}],` + tc.fields + `}`
+		req, err := NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{
+			Headers: http.Header{"Content-Type": {"application/json"}},
+			Body:    []byte(body),
+		})
+		require.NoError(t, err)
+		require.Equal(t, tc.want, req.ReasoningEffort, tc.fields)
+		require.Equal(t, body, string(req.RawRequest.Body))
+	}
+}
+
 func TestInboundTransformer_TransformRequest(t *testing.T) {
 	transformer := NewInboundTransformer()
 

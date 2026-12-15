@@ -2,6 +2,7 @@ package gemini
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -123,8 +124,12 @@ func convertGeminiToLLMRequest(geminiReq *GenerateContentRequest) (*llm.Request,
 	}
 
 	// Convert contents to messages
+	ids := newGeminiCallIDs(geminiReq.Contents)
 	for i, content := range geminiReq.Contents {
-		converted, err := convertGeminiContentToLLMMessages(content, geminiReq.Contents[:i])
+		if content != nil && content.Role == "model" {
+			ids.beginTurn(geminiReq.Contents[i+1:])
+		}
+		converted, err := convertGeminiContentToLLMMessages(content, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -245,7 +250,7 @@ func convertGeminiToLLMRequest(geminiReq *GenerateContentRequest) (*llm.Request,
 	return chatReq, nil
 }
 
-func convertGeminiContentToLLMMessages(content *Content, previousContents []*Content) ([]llm.Message, error) {
+func convertGeminiContentToLLMMessages(content *Content, ids *geminiCallIDs) ([]llm.Message, error) {
 	if content == nil {
 		return nil, nil
 	}
@@ -258,7 +263,7 @@ func convertGeminiContentToLLMMessages(content *Content, previousContents []*Con
 		}
 	}
 	if !hasFunctionResponse || len(content.Parts) == 1 {
-		msg, err := convertGeminiContentToLLMMessage(content, previousContents)
+		msg, err := convertGeminiContentToLLMMessage(content, ids)
 		if err != nil || msg == nil {
 			return nil, err
 		}
@@ -271,7 +276,7 @@ func convertGeminiContentToLLMMessages(content *Content, previousContents []*Con
 		if len(regularParts) == 0 {
 			return nil
 		}
-		msg, err := convertGeminiContentToLLMMessage(&Content{Role: content.Role, Parts: regularParts}, previousContents)
+		msg, err := convertGeminiContentToLLMMessage(&Content{Role: content.Role, Parts: regularParts}, ids)
 		if err != nil {
 			return err
 		}
@@ -293,7 +298,7 @@ func convertGeminiContentToLLMMessages(content *Content, previousContents []*Con
 		if err := flushRegularParts(); err != nil {
 			return nil, err
 		}
-		msg, err := convertGeminiContentToLLMMessage(&Content{Role: content.Role, Parts: []*Part{part}}, previousContents)
+		msg, err := convertGeminiContentToLLMMessage(&Content{Role: content.Role, Parts: []*Part{part}}, ids)
 		if err != nil {
 			return nil, err
 		}
@@ -355,7 +360,7 @@ func convertGeminiThinkingConfigToGeminiOpenAIExtraBody(thinkingConfig *Thinking
 }
 
 // convertGeminiContentToLLMMessage converts a Gemini Content to an LLM Message.
-func convertGeminiContentToLLMMessage(content *Content, previousContents []*Content) (*llm.Message, error) {
+func convertGeminiContentToLLMMessage(content *Content, ids *geminiCallIDs) (*llm.Message, error) {
 	if content == nil || len(content.Parts) == 0 {
 		return nil, nil
 	}
@@ -484,6 +489,9 @@ func convertGeminiContentToLLMMessage(content *Content, previousContents []*Cont
 					Arguments: string(argsJSON),
 				},
 			}
+			if ids != nil {
+				tc.ID = ids.record(tc.Function.Name, tc.ID)
+			}
 			setInboundToolCallThoughtSignature(&tc, part.ThoughtSignature)
 			toolCalls = append(toolCalls, tc)
 
@@ -491,10 +499,9 @@ func convertGeminiContentToLLMMessage(content *Content, previousContents []*Cont
 			// Function response is a separate message in unified format
 			responseJSON, _ := json.Marshal(part.FunctionResponse.Response)
 
-			// If FunctionResponse ID is empty, find the matching function call ID from previous contents
 			functionResponseID := part.FunctionResponse.ID
-			if functionResponseID == "" {
-				functionResponseID = findMatchingFunctionCallID(part.FunctionResponse.Name, previousContents)
+			if ids != nil && functionResponseID == "" {
+				functionResponseID = ids.take(part.FunctionResponse.Name)
 			}
 
 			toolContent := llm.MessageContent{Content: lo.ToPtr(string(responseJSON))}
@@ -746,24 +753,79 @@ func convertLLMChoiceToGeminiCandidate(choice *llm.Choice, isStream bool) *Candi
 	return candidate
 }
 
-// findMatchingFunctionCallID searches backwards through previous contents to find the last
-// function call with the given function name and returns its ID.
-func findMatchingFunctionCallID(functionName string, previousContents []*Content) string {
-	// Search from the end to the beginning to find the most recent matching function call
-	for i := len(previousContents) - 1; i >= 0; i-- {
-		content := previousContents[i]
+// Reserve explicit IDs before synthesizing any. Parallel calls with the
+// same name and no IDs are paired in declaration order within their turn.
+type geminiCallIDs struct {
+	reserved map[string]bool
+	answered map[string]bool
+	pending  map[string][]string
+	next     int
+}
+
+func newGeminiCallIDs(contents []*Content) *geminiCallIDs {
+	ids := &geminiCallIDs{
+		reserved: make(map[string]bool),
+		answered: make(map[string]bool),
+		pending:  make(map[string][]string),
+	}
+	for _, content := range contents {
 		if content == nil {
 			continue
 		}
-
-		// Look through all parts in this content in reverse order to find the most recent function call
-		for j := len(content.Parts) - 1; j >= 0; j-- {
-			part := content.Parts[j]
-			if part.FunctionCall != nil && part.FunctionCall.Name == functionName && part.FunctionCall.ID != "" {
-				return part.FunctionCall.ID
+		for _, part := range content.Parts {
+			if part == nil {
+				continue
+			}
+			if call := part.FunctionCall; call != nil && call.ID != "" {
+				ids.reserved[call.ID] = true
+			}
+			if result := part.FunctionResponse; result != nil && result.ID != "" {
+				ids.reserved[result.ID] = true
 			}
 		}
 	}
+	return ids
+}
 
-	return ""
+func (ids *geminiCallIDs) beginTurn(following []*Content) {
+	clear(ids.pending)
+	clear(ids.answered)
+	for _, content := range following {
+		if content == nil {
+			continue
+		}
+		if content.Role == "model" {
+			break
+		}
+		for _, part := range content.Parts {
+			if part != nil && part.FunctionResponse != nil && part.FunctionResponse.ID != "" {
+				ids.answered[part.FunctionResponse.ID] = true
+			}
+		}
+	}
+}
+
+func (ids *geminiCallIDs) record(name, id string) string {
+	if id == "" {
+		for {
+			ids.next++
+			id = "call_g_" + strconv.Itoa(ids.next)
+			if !ids.reserved[id] {
+				break
+			}
+		}
+	}
+	if !ids.answered[id] {
+		ids.pending[name] = append(ids.pending[name], id)
+	}
+	return id
+}
+
+func (ids *geminiCallIDs) take(name string) string {
+	queue := ids.pending[name]
+	if len(queue) == 0 {
+		return ""
+	}
+	ids.pending[name] = queue[1:]
+	return queue[0]
 }

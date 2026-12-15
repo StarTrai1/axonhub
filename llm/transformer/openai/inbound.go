@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/tidwall/gjson"
+
 	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/internal/pkg/xjson"
@@ -72,6 +74,11 @@ func (t *InboundTransformer) TransformRequest(
 	}
 
 	// Convert to unified llm.Request
+	if oaiReq.ReasoningEffort == "" {
+		if effort := gjson.GetBytes(httpReq.Body, "reasoning.effort"); effort.Type == gjson.String {
+			oaiReq.ReasoningEffort = effort.Str
+		}
+	}
 	if err := normalizeLegacyFunctionMessages(oaiReq.Messages); err != nil {
 		return nil, fmt.Errorf("%w: %w", transformer.ErrInvalidRequest, err)
 	}

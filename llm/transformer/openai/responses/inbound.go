@@ -1437,13 +1437,22 @@ func chatMessagePhase(phase *string, hasTools bool, finish *string) *string {
 	return nil
 }
 
+// Some Chat providers reuse a placeholder for every turn. Giving each
+// translated response its own ID keeps continuation records distinct.
+func translatedResponseID(resp *llm.Response) string {
+	if resp.APIFormat == llm.APIFormatOpenAIChatCompletion && (resp.ID == "" || resp.ID == "chatcmpl" || resp.ID == "resp_chatcmpl") {
+		return "resp_" + lo.RandomString(24, lo.AlphanumericCharset)
+	}
+	return resp.ID
+}
+
 // convertToResponsesAPIResponse converts llm.Response to Responses API Response.
 func convertToResponsesAPIResponse(chatResp *llm.Response) *Response {
 	resp := &Response{
 		AccessPrograms:     cloneRaw(chatResp.ResponsesAccessPrograms),
 		EndTurn:            chatResp.ResponsesEndTurn,
 		Object:             "response",
-		ID:                 chatResp.ID,
+		ID:                 translatedResponseID(chatResp),
 		Model:              chatResp.Model,
 		CreatedAt:          chatResp.Created,
 		Output:             append([]Item(nil), getResponseWebSearchCallsFromMetadata(chatResp.TransformerMetadata)...),

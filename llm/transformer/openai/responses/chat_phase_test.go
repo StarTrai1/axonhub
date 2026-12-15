@@ -6,10 +6,51 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 
+	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/streams"
 	"github.com/looplj/axonhub/llm/transformer/openai"
 )
+
+func TestChatPlaceholderResponseID(t *testing.T) {
+	inbound := NewInboundTransformer()
+	seen := map[string]bool{}
+	for _, id := range []string{"", "chatcmpl", "resp_chatcmpl", "chatcmpl"} {
+		response := &llm.Response{APIFormat: llm.APIFormatOpenAIChatCompletion, ID: id}
+		got := convertToResponsesAPIResponse(response).ID
+		require.NotEmpty(t, got)
+		require.NotEqual(t, id, got)
+		require.False(t, seen[got])
+		seen[got] = true
+		require.Equal(t, id, response.ID)
+	}
+	require.Equal(t, "chatcmpl-real", translatedResponseID(&llm.Response{APIFormat: llm.APIFormatOpenAIChatCompletion, ID: "chatcmpl-real"}))
+	require.Equal(t, "chatcmpl", translatedResponseID(&llm.Response{APIFormat: llm.APIFormatOpenAIResponse, ID: "chatcmpl"}))
+
+	chat, err := openai.NewOutboundTransformer("https://example.test/v1", "synthetic")
+	require.NoError(t, err)
+	chunks := []*httpclient.StreamEvent{
+		{Data: []byte(`{"id":"chatcmpl","object":"chat.completion.chunk","choices":[{"delta":{"content":"ok"}}]}`)},
+		{Data: []byte(`{"id":"chatcmpl","object":"chat.completion.chunk","choices":[{"delta":{},"finish_reason":"stop"}]}`)},
+		{Data: []byte("[DONE]")},
+	}
+	stream, err := chat.TransformStream(t.Context(), nil, streams.SliceStream(chunks))
+	require.NoError(t, err)
+	wire, err := inbound.TransformStream(t.Context(), stream)
+	require.NoError(t, err)
+	events, err := streams.All(wire)
+	require.NoError(t, err)
+	var ids []string
+	for _, event := range events {
+		if id := gjson.GetBytes(event.Data, "response.id"); id.Exists() {
+			ids = append(ids, id.String())
+		}
+	}
+	require.Len(t, ids, 3)
+	require.NotEmpty(t, ids[0])
+	require.NotEqual(t, "chatcmpl", ids[0])
+	require.Equal(t, []string{ids[0], ids[0], ids[0]}, ids)
+}
 
 func TestChatAssistantPhase(t *testing.T) {
 	chat, err := openai.NewOutboundTransformer("https://example.test/v1", "synthetic")

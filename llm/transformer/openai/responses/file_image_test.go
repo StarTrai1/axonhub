@@ -57,12 +57,28 @@ func TestAudioReferencesHaveDistinctConversationAnchors(t *testing.T) {
 	require.NotEqual(t, anchor(llm.InputAudio{URL: "data:audio/wav;base64,QQ=="}), anchor(llm.InputAudio{URL: "data:audio/wav;base64,Qg=="}))
 }
 
-func TestCodex169InlineAudioIsNotSilentlyDroppedByChat(t *testing.T) {
-	body := []byte(`{"model":"gpt-6.1-sol","input":[{"role":"user","content":[{"type":"input_audio","audio_url":"data:audio/wav;base64,QQ=="}]}]}`)
-	request, err := NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{Body: body})
-	require.NoError(t, err)
+func TestCodexInlineAudioConvertedToChat(t *testing.T) {
 	chat, err := openai.NewOutboundTransformer("https://example.test/v1", "fake")
 	require.NoError(t, err)
-	_, err = chat.TransformRequest(t.Context(), request)
-	require.ErrorContains(t, err, "audio URL")
+	for _, tc := range []struct{ url, format string }{
+		{"data:audio/wav;base64,QQ==", "wav"},
+		{"data:audio/MPEG;BASE64,QQ==", "mp3"},
+		{"data:audio/ogg;base64,QQ==", ""},
+		{"https://example.test/audio.wav", ""},
+		{"data:audio/wav;base64,", ""},
+		{"data:audio/wav,QQ==", ""},
+	} {
+		body := []byte(`{"model":"gpt-6.1-sol","input":[{"role":"user","content":[{"type":"input_audio","audio_url":"` + tc.url + `"}]}]}`)
+		request, err := NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{Body: body})
+		require.NoError(t, err)
+		wire, err := chat.TransformRequest(t.Context(), request)
+		if tc.format == "" {
+			require.ErrorContains(t, err, "audio URL")
+			continue
+		}
+		require.NoError(t, err)
+		require.Equal(t, "QQ==", gjson.GetBytes(wire.Body, "messages.0.content.0.input_audio.data").String())
+		require.Equal(t, tc.format, gjson.GetBytes(wire.Body, "messages.0.content.0.input_audio.format").String())
+		require.Equal(t, tc.url, request.Messages[0].Content.MultipleContent[0].InputAudio.URL)
+	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/looplj/axonhub/llm"
+	"github.com/looplj/axonhub/llm/internal/pkg/xurl"
 	"github.com/looplj/axonhub/llm/transformer"
 	"github.com/looplj/axonhub/llm/transformer/shared"
 )
@@ -444,10 +445,7 @@ func MessageContentPartFromLLM(p llm.MessageContentPart) MessageContentPart {
 	}
 
 	if p.InputAudio != nil {
-		part.InputAudio = &InputAudio{
-			Format: p.InputAudio.Format,
-			Data:   p.InputAudio.Data,
-		}
+		part.InputAudio = chatInputAudio(p.InputAudio)
 	}
 
 	if p.Document != nil {
@@ -467,13 +465,31 @@ func MessageContentPartFromLLM(p llm.MessageContentPart) MessageContentPart {
 	return part
 }
 
+func chatInputAudio(audio *llm.InputAudio) *InputAudio {
+	if audio.URL == "" {
+		return &InputAudio{Format: audio.Format, Data: audio.Data}
+	}
+	parsed := xurl.ParseDataURL(audio.URL)
+	if parsed == nil || !parsed.IsBase64 || parsed.Data == "" {
+		return nil
+	}
+	switch strings.ToLower(parsed.MediaType) {
+	case "audio/wav", "audio/x-wav", "audio/wave":
+		return &InputAudio{Format: "wav", Data: parsed.Data}
+	case "audio/mpeg", "audio/mp3":
+		return &InputAudio{Format: "mp3", Data: parsed.Data}
+	default:
+		return nil
+	}
+}
+
 func validateChatDocumentParts(messages []llm.Message) error {
 	for _, message := range messages {
 		for _, part := range message.Content.MultipleContent {
 			if part.InputAudio != nil && part.InputAudio.FileID != "" {
 				return fmt.Errorf("%w: Chat Completions cannot represent an audio file_id; use Responses", transformer.ErrInvalidRequest)
 			}
-			if part.InputAudio != nil && part.InputAudio.URL != "" {
+			if part.InputAudio != nil && part.InputAudio.URL != "" && chatInputAudio(part.InputAudio) == nil {
 				return fmt.Errorf("%w: Chat Completions cannot represent an audio URL; use Responses", transformer.ErrInvalidRequest)
 			}
 			if part.ImageURL != nil && part.ImageURL.FileID != "" {

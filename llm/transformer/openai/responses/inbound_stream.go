@@ -237,8 +237,8 @@ func (s *responsesInboundStream) Next() bool {
 	}
 
 	// Initialize response metadata from first chunk
-	if s.responseID == "" && chunk.ID != "" {
-		s.responseID = chunk.ID
+	if s.responseID == "" {
+		s.responseID = translatedResponseID(chunk)
 	}
 
 	if s.model == "" && chunk.Model != "" {

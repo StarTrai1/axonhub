@@ -1015,6 +1015,39 @@ func TestConvertGeminiContentToLLMMessage(t *testing.T) {
 	}
 }
 
+func TestGeminiParallelCallsWithoutIDs(t *testing.T) {
+	req := &GenerateContentRequest{Contents: []*Content{
+		{Role: "model", Parts: []*Part{
+			{FunctionCall: &FunctionCall{Name: "lookup", ID: "known"}},
+			{FunctionCall: &FunctionCall{Name: "lookup"}},
+			{FunctionCall: &FunctionCall{Name: "lookup"}},
+		}},
+		{Role: "user", Parts: []*Part{
+			{FunctionResponse: &FunctionResponse{Name: "lookup"}},
+			{FunctionResponse: &FunctionResponse{Name: "lookup", ID: "known"}},
+			{FunctionResponse: &FunctionResponse{Name: "lookup"}},
+		}},
+		{Role: "model", Parts: []*Part{{FunctionCall: &FunctionCall{Name: "other", ID: "call_g_1"}}}},
+		{Role: "user", Parts: []*Part{{FunctionResponse: &FunctionResponse{Name: "other"}}}},
+	}}
+	for range 2 {
+		got, err := convertGeminiToLLMRequest(req)
+		require.NoError(t, err)
+		require.Len(t, got.Messages, 6)
+		calls := got.Messages[0].ToolCalls
+		require.Len(t, calls, 3)
+		require.Equal(t, "known", calls[0].ID)
+		require.Equal(t, "call_g_2", calls[1].ID)
+		require.Equal(t, "call_g_3", calls[2].ID)
+		require.Equal(t, calls[1].ID, lo.FromPtr(got.Messages[1].ToolCallID))
+		require.Equal(t, calls[0].ID, lo.FromPtr(got.Messages[2].ToolCallID))
+		require.Equal(t, calls[2].ID, lo.FromPtr(got.Messages[3].ToolCallID))
+		require.Equal(t, "call_g_1", lo.FromPtr(got.Messages[5].ToolCallID))
+		require.Empty(t, req.Contents[0].Parts[1].FunctionCall.ID)
+		require.Empty(t, req.Contents[1].Parts[0].FunctionResponse.ID)
+	}
+}
+
 func TestConvertGeminiContentToLLMMessages_MultipleFunctionResponses(t *testing.T) {
 	messages, err := convertGeminiContentToLLMMessages(&Content{
 		Role: "user",
