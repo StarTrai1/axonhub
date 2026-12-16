@@ -389,6 +389,11 @@ func (ts *InboundPersistentStream) Close() error {
 	ts.closed = true
 	ts.closeMu.Unlock()
 	defer close(ts.closeDone)
+	if ts.lifecycle != nil {
+		// Return channel admission only after downstream delivery, stream cleanup,
+		// and final request persistence have completed.
+		defer ts.lifecycle.ReleaseAdmission()
+	}
 
 	// Close the lifecycle first to quiesce the drain goroutine before reading shared state
 	if ts.lifecycle != nil {

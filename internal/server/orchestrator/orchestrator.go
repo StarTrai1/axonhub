@@ -229,6 +229,17 @@ type ChatCompletionResult struct {
 	ChatCompletionStream          streams.Stream[*httpclient.StreamEvent]
 	ResponseHeaders               http.Header
 	CodexResponseHeadersSupported bool
+
+	releaseAdmission func()
+}
+
+// ReleaseChannelAdmission returns channel admission capacity held by this
+// request before it fully ends. Follow-up requests on the same channel, such as
+// the safeguards reviewer, call it after the main upstream stream is drained.
+func (r ChatCompletionResult) ReleaseChannelAdmission() {
+	if r.releaseAdmission != nil {
+		r.releaseAdmission()
+	}
 }
 
 func (processor *ChatCompletionOrchestrator) Process(ctx context.Context, request *httpclient.Request) (ChatCompletionResult, error) {
@@ -244,6 +255,7 @@ func (processor *ChatCompletionOrchestrator) Process(ctx context.Context, reques
 	streamOwnsLease := false
 	defer func() {
 		if !streamOwnsLease {
+			defer lifecycleOwner.ReleaseAdmission()
 			memoryLease.finish(false)
 			lifecycleOwner.Close()
 		}
@@ -563,6 +575,7 @@ func (processor *ChatCompletionOrchestrator) Process(ctx context.Context, reques
 			ChatCompletionStream:          withRequestSwitchLifecycle(result.EventStream, state),
 			ResponseHeaders:               result.ResponseHeaders,
 			CodexResponseHeadersSupported: outbound.SupportsCodexResponseHeaders(),
+			releaseAdmission:              lifecycleOwner.ReleaseAdmission,
 		}, nil
 	}
 	if continuation != nil && result.Response != nil {

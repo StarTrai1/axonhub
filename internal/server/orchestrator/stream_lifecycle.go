@@ -40,6 +40,9 @@ func streamLifecycleFromContext(ctx context.Context) *streamLifecycle {
 type streamLifecycle struct {
 	mu sync.Mutex
 
+	admissionMu       sync.Mutex
+	admissionReleases []func()
+
 	downstream     context.Context
 	shutdown       context.Context
 	execution      context.Context
@@ -313,6 +316,32 @@ func (s *streamLifecycle) DeliveryAcknowledged() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.acknowledged
+}
+
+// AddAdmissionRelease registers a callback that returns channel admission
+// capacity for one upstream attempt. Callbacks are run when the request ends.
+func (s *streamLifecycle) AddAdmissionRelease(release func()) {
+	if release == nil {
+		return
+	}
+	s.admissionMu.Lock()
+	s.admissionReleases = append(s.admissionReleases, release)
+	s.admissionMu.Unlock()
+}
+
+// ReleaseAdmission returns channel admission capacity held by this request. It
+// may be called before request finalization when a follow-up request on the
+// same channel needs the slot (for example the safeguards reviewer), and is
+// idempotent because each limiter slot guards release with sync.Once.
+func (s *streamLifecycle) ReleaseAdmission() {
+	s.admissionMu.Lock()
+	releases := s.admissionReleases
+	s.admissionReleases = nil
+	s.admissionMu.Unlock()
+
+	for _, release := range releases {
+		release()
+	}
 }
 
 func (s *streamLifecycle) Close() {
