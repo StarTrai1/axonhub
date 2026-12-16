@@ -670,7 +670,7 @@ func (s *responsesInboundStream) ensureReasoningItem(sourceID, legacyID string) 
 		item.id = legacyID
 	}
 	if item.id == "" {
-		item.id = generateItemID()
+		item.id = generateReasoningItemID()
 	}
 	s.outputIndex++
 	s.reasoningItems[sourceID] = item
