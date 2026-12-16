@@ -2286,6 +2286,11 @@ func TestPassThroughStream_LLMMiddlewareRuns(t *testing.T) {
 // provider-specific reasoning events cannot fill the raw pass-through buffer before
 // the inbound raw-stream consumer is attached.
 func TestPassThroughResponsesStream_DeepSeekReasoningDoesNotDeadlock(t *testing.T) {
+	t.Run("burst", func(t *testing.T) { testDeepSeekReasoningStream(t, false) })
+	t.Run("incremental", func(t *testing.T) { testDeepSeekReasoningStream(t, true) })
+}
+
+func testDeepSeekReasoningStream(t *testing.T, incremental bool) {
 	const (
 		model               = "deepseek-v4-flash"
 		reasoningEventCount = 80
@@ -2318,13 +2323,43 @@ func TestPassThroughResponsesStream_DeepSeekReasoningDoesNotDeadlock(t *testing.
 	inbound, outbound := NewPersistentTransformers(state, responsestransformer.NewInboundTransformer())
 	executor := &mockExecutor{streamEvents: deepSeekResponsesReasoningEvents(reasoningEventCount)}
 	tracker := &trackingLLM{}
+	// The fork delivers raw events and drains converted events concurrently.
+	// Pace the provider on both consumers so their scheduling cannot affect
+	// the observed chunk count. The burst case keeps the full queue pressure.
+	raw := make(chan struct{}, reasoningEventCount)
+	converted := make(chan struct{}, reasoningEventCount)
+	observe := func(kind string, delivered chan<- struct{}) pipeline.Middleware {
+		return pipeline.OnInboundRawStream("observe-"+kind, func(_ context.Context, stream streams.Stream[*httpclient.StreamEvent]) (streams.Stream[*httpclient.StreamEvent], error) {
+			if !incremental {
+				return stream, nil
+			}
+			return streams.MapErr(stream, func(event *httpclient.StreamEvent) (*httpclient.StreamEvent, error) {
+				if event.Type == kind {
+					delivered <- struct{}{}
+				}
+				return event, nil
+			}), nil
+		})
+	}
 	var consumedAtDelta []int
-	observe := pipeline.OnInboundRawStream("observe-reasoning", func(_ context.Context, stream streams.Stream[*httpclient.StreamEvent]) (streams.Stream[*httpclient.StreamEvent], error) {
-		return streams.Map(stream, func(event *httpclient.StreamEvent) *httpclient.StreamEvent {
-			if event.Type == "response.reasoning_text.delta" {
+	pace := pipeline.OnRawStream("pace-provider", func(ctx context.Context, stream streams.Stream[*httpclient.StreamEvent]) (streams.Stream[*httpclient.StreamEvent], error) {
+		if !incremental {
+			return stream, nil
+		}
+		previousDelta := false
+		return streams.MapErr(stream, func(event *httpclient.StreamEvent) (*httpclient.StreamEvent, error) {
+			if previousDelta {
+				for _, delivered := range []chan struct{}{raw, converted} {
+					select {
+					case <-delivered:
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+				}
 				consumedAtDelta = append(consumedAtDelta, tracker.eventCount())
 			}
-			return event
+			previousDelta = event.Type == "response.reasoning_text.delta"
+			return event, nil
 		}), nil
 	})
 	pipe := pipeline.NewFactory(executor).Pipeline(
@@ -2332,11 +2367,13 @@ func TestPassThroughResponsesStream_DeepSeekReasoningDoesNotDeadlock(t *testing.
 		outbound,
 		pipeline.WithEmptyResponseDetection(),
 		pipeline.WithMiddlewares(
+			observe("response.reasoning_summary_text.delta", converted),
 			applyPassThroughStream(outbound),
-			observe,
+			observe("response.reasoning_text.delta", raw),
 			tracker,
 			applyPassThroughRequestBody(outbound, nil),
 			captureRawProviderStream(outbound),
+			pace,
 		),
 	)
 
@@ -2365,6 +2402,9 @@ func TestPassThroughResponsesStream_DeepSeekReasoningDoesNotDeadlock(t *testing.
 	}
 	require.Equal(t, reasoningEventCount, reasoningDeltaCount)
 	require.Contains(t, eventTypes, "response.output_text.delta")
+	if !incremental {
+		return
+	}
 	// Pre-read consumes response.created and the first delta. Each subsequent
 	// delta must reach the client before the next provider chunk is consumed.
 	require.Len(t, consumedAtDelta, reasoningEventCount)
