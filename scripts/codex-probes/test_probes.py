@@ -100,6 +100,15 @@ class EventsTest(unittest.TestCase):
                 self.feed(events, "item.completed", item={"type": "agent_message", "text": message})
                 self.assertEqual(events.outcome(0).status, "error")
 
+    def test_cli_warning_item_does_not_override_retry_advice(self):
+        events = Events()
+        warning = {"type": "error", "severity": "warning", "message": HIGH_DEMAND}
+        self.feed(events, "item.completed", item=warning)
+        self.assertIsNone(events.outcome(1).error_source)
+        self.feed(events, "error", message=HIGH_DEMAND)
+        self.feed(events, "item.completed", item={**warning, "message": "Check your workspace"})
+        self.assertEqual(events.outcome(1).status, "high_demand")
+
     def test_only_last_structured_error_controls_retry(self):
         events = Events()
         self.feed(events, "error", message=HIGH_DEMAND)

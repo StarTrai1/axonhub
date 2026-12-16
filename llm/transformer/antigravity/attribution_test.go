@@ -9,6 +9,7 @@ import (
 
 	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/transformer/gemini"
+	"github.com/looplj/axonhub/llm/transformer/shared"
 )
 
 func TestStripClaudeAttribution(t *testing.T) {
@@ -23,7 +24,7 @@ func TestStripClaudeAttribution(t *testing.T) {
 		{"x-anthropic-billing-header without colon", "x-anthropic-billing-header without colon"},
 		{"quoted example\nx-anthropic-billing-header: synthetic", "quoted example\nx-anthropic-billing-header: synthetic"},
 	} {
-		require.Equal(t, test.want, stripClaudeAttribution(test.input))
+		require.Equal(t, test.want, shared.StripClaudeAttribution(test.input))
 	}
 }
 

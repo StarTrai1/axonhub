@@ -366,12 +366,12 @@ func (t *Transformer) patchGeminiRequest(ctx context.Context, req *gemini.Genera
 	}
 
 	// Claude attribution is client metadata, not a Google system instruction.
-	// Remove it before adding our own instructions, and only on this provider.
+	// Remove it before adding our own instructions.
 	if req.SystemInstruction != nil {
 		parts := make([]*gemini.Part, 0, len(req.SystemInstruction.Parts))
 		for _, part := range req.SystemInstruction.Parts {
 			if part != nil {
-				text := stripClaudeAttribution(part.Text)
+				text := shared.StripClaudeAttribution(part.Text)
 				if text != part.Text && strings.TrimSpace(text) == "" && part.InlineData == nil &&
 					part.FileData == nil && part.FunctionCall == nil && part.FunctionResponse == nil &&
 					!part.Thought && part.ThoughtSignature == "" {

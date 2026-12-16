@@ -17,6 +17,26 @@ import (
 	"github.com/looplj/axonhub/llm/internal/pkg/xtest"
 )
 
+func TestMessagesErrorEnvelopeOnSuccessfulHTTPResponse(t *testing.T) {
+	outbound, err := NewOutboundTransformer("https://example.test", "synthetic")
+	require.NoError(t, err)
+	for i, body := range []string{
+		`{"type":"error","error":{"type":"overloaded_error","message":"Server is busy"},"request_id":"req_123"}`,
+		`{"type":"error","private":"opaque"}`,
+	} {
+		resp, err := outbound.TransformResponse(t.Context(), &httpclient.Response{StatusCode: http.StatusOK, Body: []byte(body)})
+		require.Nil(t, resp)
+		var failure *llm.ResponseError
+		require.ErrorAs(t, err, &failure)
+		require.Equal(t, http.StatusBadGateway, failure.StatusCode)
+		require.NotContains(t, failure.Detail.Message, "opaque")
+		if i == 0 {
+			require.Equal(t, "Server is busy", failure.Detail.Message)
+			require.Equal(t, "req_123", failure.Detail.RequestID)
+		}
+	}
+}
+
 func TestOutboundTransformer_TransformRequest(t *testing.T) {
 	transformer, _ := NewOutboundTransformer("https://api.anthropic.com", "test-api-key")
 

@@ -71,6 +71,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 					assert.Contains(t, string(body), "gateway-search-receipt")
 				} else if n == 3 {
 					assert.Contains(t, string(body), "continue-gateway-fixture")
+					assert.Contains(t, string(body), "piped-gateway-context")
 					assert.Contains(t, string(body), "gateway-answer-2")
 				} else if n == 5 {
 					assert.Contains(t, string(body), "legacy-seed")
@@ -164,10 +165,13 @@ func TestCodexCLICompatibility(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(home, "auth.json"), auth, 0o600))
 	config := fmt.Sprintf("model_provider=\"openai\"\nmodel=%q\nopenai_base_url=%q\nchatgpt_base_url=%q\nweb_search=\"live\"\ncli_auth_credentials_store=\"file\"\n[analytics]\nenabled=false\n[features]\nstandalone_web_search=true\nplugins=false\napps=false\n", model, base, base)
 	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600))
-	run := func(args ...string) string {
+	runWithInput := func(input string, args ...string) string {
 		ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, binary, args...)
+		if input != "" {
+			cmd.Stdin = strings.NewReader(input)
+		}
 		cmd.Dir = cwd
 		cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + home, "CODEX_HOME=" + home, "CODEX_AUTHAPI_BASE_URL=" + base, "NO_PROXY=127.0.0.1,localhost", "HTTPS_PROXY=http://127.0.0.1:1", "HTTP_PROXY=http://127.0.0.1:1"}
 		cmd.Env = append(cmd.Env, "CODEX_CA_CERTIFICATE="+certFile, "AXONHUB_FIXTURE_KEY="+h.key.Key)
@@ -175,6 +179,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 		require.NoError(t, err, string(out))
 		return string(out)
 	}
+	run := func(args ...string) string { return runWithInput("", args...) }
 	gatewayConfig := strings.Replace(config, `model_provider="openai"`, `model_provider="gateway"`, 1) +
 		fmt.Sprintf("\n[model_providers.gateway]\nname=\"AxonHub\"\nbase_url=%q\nenv_key=\"AXONHUB_FIXTURE_KEY\"\n", base)
 	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte(gatewayConfig), 0o600))
@@ -202,7 +207,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 		t.Fatal("Codex did not report a thread ID")
 		return ""
 	}
-	require.Contains(t, run("exec", "resume", "--skip-git-repo-check", "--json", threadID(first), "continue-gateway-fixture"), "gateway-answer-3")
+	require.Contains(t, runWithInput("piped-gateway-context", "exec", "resume", "--skip-git-repo-check", "--json", threadID(first), "continue-gateway-fixture"), "gateway-answer-3")
 	require.Positive(t, whoami.Load())
 	require.Positive(t, catalogs.Load())
 	require.EqualValues(t, 1, searches.Load())

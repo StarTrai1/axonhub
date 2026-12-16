@@ -9,6 +9,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestGoogleRetryInfoMessageFallback(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		want time.Duration
+	}{
+		{`{"error":{"status":"RESOURCE_EXHAUSTED","message":"Busy. Please retry in 125.5ms."}}`, 125500 * time.Microsecond},
+		{`{"error":{"status":"RESOURCE_EXHAUSTED","message":"Please retry in 500µs"}}`, 500 * time.Microsecond},
+		{`{"error":{"status":"RESOURCE_EXHAUSTED","message":"Please retry in 25ms.","details":[{"@type":"type.googleapis.com/google.rpc.RetryInfo","retryDelay":"4s"}]}}`, 4 * time.Second},
+		{`{"error":{"message":"Please retry in 25ms."}}`, 0},
+		{`{"error":{"status":"RESOURCE_EXHAUSTED","message":"Please retry in 1000ms."}}`, 0},
+		{`{"error":{"status":"RESOURCE_EXHAUSTED","message":"Please retry in 25msuffix"}}`, 0},
+	} {
+		delay, ok := ParseGoogleRetryInfo(&Error{StatusCode: http.StatusTooManyRequests, Body: []byte(tc.body)})
+		require.Equal(t, tc.want > 0, ok)
+		require.Equal(t, tc.want, delay)
+	}
+}
+
 func TestParseGoogleRetryInfo(t *testing.T) {
 	for _, testCase := range []struct {
 		name    string

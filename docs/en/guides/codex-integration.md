@@ -140,13 +140,15 @@ server:
 
 Codex 0.172.0 uses `compaction_trigger` on `/codex/responses` for native V2 compaction. Clients that request a standalone compaction can use `/codex/responses/compact`. History notes require a separate service. Fast and Ultrafast controls follow the model catalog and the eligible inference channels. For GIF generation, enable `features.image_generation_animation` and select a channel that supports the requested output.
 
-Compatibility CI runs the official Codex CLI 0.177.4 with `gpt-6.3-astra`, covering PAT authentication, standalone search, session resume, and the `final_answer` phase in `codex exec --json`. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
+Compatibility CI runs the official Codex CLI 0.178.0 with `gpt-6.3-astra`, covering PAT authentication, standalone search, session resume, and the `final_answer` phase in `codex exec --json`. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
 
 The bundled Codex catalog defaults to GPT-6.3 Astra. AxonHub passes through the upstream catalog for models visible to the current key. Options such as Ultra, Persistent, and the clock tool depend on the provider. When a Chat upstream omits the phase, text preceding a tool call is marked as `commentary` and text ending with `stop` as `final_answer`.
 
-Codex 0.177.4 reads the optional `model_messages.persistent_turn_budget` from the upstream catalog. The Responses stream also forwards the upstream `safety_buffering_released` metadata event so the CLI can clear its buffering indicator.
+Codex CLI 0.178.0 resumes a thread with its saved model, provider, and reasoning effort unless you override them. Piped input is appended to the explicit prompt in `codex exec resume`. Custom providers can use a trusted `usage_url` to report monthly spending in USD. Leave this field unset for AxonHub’s `GET /v1/usage`, which reports lifetime totals for the current key.
 
-Since Codex 0.175.0, configure custom provider tables in `config.toml`. The CLI deprecates `-c` and still accepts the legacy `model_provider` selector used above. Monthly spend reads are optional and require a separately configured provider `usage_url` that returns the current user’s monthly USD usage. Leave it unset for the AxonHub PAT configuration above. For Codex request diagnostics, set AxonHub’s `server.trace.request_header` to `X-Request-Id` to expose the gateway-generated ID under the header preferred by the CLI.
+Codex 0.178.0 reads the optional `model_messages.persistent_turn_budget` from the upstream catalog. The Responses stream also forwards the upstream `safety_buffering_released` metadata event so the CLI can clear its buffering indicator.
+
+Since Codex 0.175.0, configure custom provider tables in `config.toml`. The CLI deprecates `-c` and still accepts the legacy `model_provider` selector used above. For Codex request diagnostics, set AxonHub’s `server.trace.request_header` to `X-Request-Id` to expose the gateway-generated ID under the header preferred by the CLI.
 
 A custom gateway provider with an HTTPS base URL ending in `/codex` can discover its caller-visible model catalog automatically. The gateway forwards the separate Responses and stream-field exclusion headers and preserves cached and indexed web search settings.
 

@@ -130,6 +130,18 @@ func convertLLMToGeminiRequestWithConfig(ctx context.Context, chatReq *llm.Reque
 			// Only the initial instructions belong in the cached prefix. Later
 			// reminders stay in the conversation at the conversion boundary.
 			parts := extractPartsFromLLMMessage(&msg)
+			if leadingInstructions && msg.Role == "system" && chatReq.APIFormat == llm.APIFormatAnthropicMessage {
+				kept := parts[:0]
+				for _, part := range parts {
+					text := shared.StripClaudeAttribution(part.Text)
+					if text != part.Text && strings.TrimSpace(text) == "" {
+						continue
+					}
+					part.Text = text
+					kept = append(kept, part)
+				}
+				parts = kept
+			}
 			if len(parts) > 0 {
 				if !leadingInstructions {
 					contents = append(contents, &Content{Role: "user", Parts: parts})

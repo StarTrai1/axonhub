@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"time"
 )
@@ -77,6 +78,8 @@ func ParseRetryAfter(err error) (time.Duration, bool) {
 	return DefaultRetryAfterSeconds * time.Second, true
 }
 
+var googleRetryHint = regexp.MustCompile(`(?:^|[[:space:]])Please retry in ([0-9]+(?:[.][0-9]+)?(?:ms|us|µs|μs|ns))[.,]?(?:[[:space:]]|$)`)
+
 // ParseGoogleRetryInfo reads an explicit Google RPC retry delay on a 429.
 // Unlike ParseRetryAfter, missing or invalid advice does not invent a cooldown.
 func ParseGoogleRetryInfo(err error) (time.Duration, bool) {
@@ -86,6 +89,8 @@ func ParseGoogleRetryInfo(err error) (time.Duration, bool) {
 	}
 	var envelope struct {
 		Error struct {
+			Status  string            `json:"status"`
+			Message string            `json:"message"`
 			Details []json.RawMessage `json:"details"`
 		} `json:"error"`
 	}
@@ -103,6 +108,15 @@ func ParseGoogleRetryInfo(err error) (time.Duration, bool) {
 		}
 		if delay, parseErr := time.ParseDuration(detail.RetryDelay); parseErr == nil && delay > 0 {
 			longest = max(longest, min(delay, MaxRetryAfterDuration))
+		}
+	}
+	// Gemini sometimes sends only a subsecond wait in the error message.
+	// Explicit RetryInfo still wins, including a longer quota cooldown.
+	if longest == 0 && envelope.Error.Status == "RESOURCE_EXHAUSTED" {
+		if match := googleRetryHint.FindStringSubmatch(envelope.Error.Message); match != nil {
+			if delay, err := time.ParseDuration(match[1]); err == nil && delay > 0 && delay < time.Second {
+				return delay, true
+			}
 		}
 	}
 	return longest, longest > 0

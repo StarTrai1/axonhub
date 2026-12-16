@@ -402,6 +402,15 @@ func (t *OutboundTransformer) TransformResponse(
 		return nil, fmt.Errorf("failed to unmarshal anthropic response: %w", err)
 	}
 
+	// Some relays send a Messages error envelope with HTTP 200.
+	if anthropicResp.Type == "error" {
+		var envelope AnthropicError
+		if json.Unmarshal(httpResp.Body, &envelope) != nil || envelope.Error.Message == "" {
+			return nil, &llm.ResponseError{StatusCode: http.StatusBadGateway, Detail: llm.ErrorDetail{Type: "api_error", Message: "Upstream returned a Messages error"}}
+		}
+		return nil, t.TransformError(ctx, &httpclient.Error{StatusCode: http.StatusBadGateway, Body: httpResp.Body})
+	}
+
 	// Convert to ChatCompletionResponse
 	chatResp := convertToLlmResponse(&anthropicResp, t.config.Type)
 

@@ -102,7 +102,7 @@ const (
 	Scopes      = "openid profile email offline_access"
 
 	// DefaultClientVersion is the built-in version for requests without a resolved version.
-	DefaultClientVersion = "0.177.4"
+	DefaultClientVersion = "0.178.0"
 
 	codexDefaultVersion  = DefaultClientVersion
 	codexUserAgentPrefix = "codex_cli_rs/"
