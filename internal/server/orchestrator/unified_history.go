@@ -17,6 +17,7 @@ import (
 	"github.com/looplj/axonhub/internal/ent"
 	"github.com/looplj/axonhub/internal/log"
 	"github.com/looplj/axonhub/internal/server/biz"
+	"github.com/looplj/axonhub/llm/requestmedia"
 	"github.com/looplj/axonhub/llm/transformer/shared"
 )
 
@@ -153,6 +154,19 @@ func (a *remoteCompactionAdapter) openHistoryRecord(ctx context.Context, key, se
 func (a *remoteCompactionAdapter) saveHistorySnapshot(ctx context.Context, alias string, body, response []byte) error {
 	if len(body)+len(response) > nativeCompactionMaxSourceBytes {
 		return errors.New("unified history snapshot exceeds 64 MiB")
+	}
+	// History windows and compaction sources bypass the request log. Filter
+	// the stored copy before splitting it into immutable, shared blocks.
+	policy, err := a.systemService.StoragePolicy(ctx)
+	if err != nil {
+		return err
+	}
+	if policy.DiscardBase64Media {
+		var valid bool
+		body, valid = requestmedia.Discard(body)
+		if !valid {
+			return errors.New("invalid history request body")
+		}
 	}
 	envelope, input, err := decodeResponsesInput(body)
 	if err != nil {
@@ -351,6 +365,9 @@ func (a *remoteCompactionAdapter) loadHistorySnapshot(ctx context.Context, alias
 	body, err := json.Marshal(envelope)
 	if err != nil {
 		return nil, nil, false, err
+	}
+	if requestmedia.HasDiscarded(body) {
+		return nil, nil, false, shared.ResponsesRecoveryError()
 	}
 	var response []byte
 	if len(snapshot.Response) > 0 {

@@ -70,6 +70,8 @@ const STORAGE_POLICY_QUERY = `
       storeChunks
       livePreview
       storeRequestBody
+      discardBase64Media
+      requestBodyZstd
       storeResponseBody
       cleanupOptions {
         resourceType
@@ -273,6 +275,8 @@ export interface StoragePolicy {
   storeChunks: boolean;
   livePreview: boolean;
   storeRequestBody: boolean;
+  discardBase64Media: boolean;
+  requestBodyZstd: boolean;
   storeResponseBody: boolean;
   cleanupOptions: CleanupOption[];
 }
@@ -293,7 +297,10 @@ export interface UpdateStoragePolicyInput {
   storeChunks?: boolean;
   livePreview?: boolean;
   storeRequestBody?: boolean;
+  discardBase64Media?: boolean;
+  requestBodyZstd?: boolean;
   storeResponseBody?: boolean;
+
   cleanupOptions?: CleanupOptionInput[];
 }
 
@@ -551,8 +558,8 @@ export function useUpdateStoragePolicy() {
       const data = await graphqlRequest<{ updateStoragePolicy: boolean }>(UPDATE_STORAGE_POLICY_MUTATION, { input });
       return data.updateStoragePolicy;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['storagePolicy'] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['storagePolicy'] });
       toast.success(i18n.t('common.success.systemUpdated'));
     },
     onError: () => {

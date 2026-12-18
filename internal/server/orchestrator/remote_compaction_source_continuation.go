@@ -13,6 +13,7 @@ import (
 
 	"github.com/looplj/axonhub/internal/contexts"
 	"github.com/looplj/axonhub/llm"
+	"github.com/looplj/axonhub/llm/requestmedia"
 	"github.com/looplj/axonhub/llm/transformer/shared"
 )
 
@@ -76,6 +77,9 @@ func (a *remoteCompactionAdapter) resolveRetainedContinuation(ctx context.Contex
 		}
 		if !found {
 			return nil, &missingHistoryPredecessorError{compactionSourceContinuationUnavailable("a completed predecessor is missing")}
+		}
+		if requestmedia.HasDiscarded(body) {
+			return nil, shared.ResponsesRecoveryError()
 		}
 		bytes += len(body) + len(response)
 		if bytes > nativeCompactionMaxSourceBytes {

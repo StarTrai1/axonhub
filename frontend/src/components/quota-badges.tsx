@@ -1,4 +1,4 @@
-// 职责: 展示渠道额度窗口、逐 API key 额度账户、路由状态及可用的手动重置操作。
+// 职责: 展示渠道额度窗口、积分余额、逐 API key 额度账户、路由状态及可用的手动重置操作。
 // 关联文件:
 //   frontend/src/features/system/data/quotas.ts
 //   frontend/src/features/system/data/mistral-quota.ts
@@ -57,12 +57,14 @@ import {
   ProviderQuotaBalance,
   ProviderQuotaChannel,
   ProviderQuotaLimit,
+  ProviderCodexCredits,
   ProviderNanoGPTQuotaData,
   NanoGPTQuotaWindow,
   ProviderSyntheticQuotaData,
   ProviderNeuralWattQuotaData,
   ProviderApertisQuotaData,
   ProviderCharmHyperQuotaData,
+  formatCodexCreditBalance,
   formatQuotaBalance,
   parseQuotaBalances,
   ProviderKimiCodeQuotaData,
@@ -1261,6 +1263,28 @@ function PeriodQuotaEstimate({ limits, currency }: { limits: ProviderQuotaLimit[
   );
 }
 
+function CodexCreditBalance({ credits }: { credits?: ProviderCodexCredits | null }) {
+  const { t } = useTranslation();
+  if (!credits) return null;
+
+  const balance = formatCodexCreditBalance(credits.balance);
+  let value;
+  if (credits.unlimited === true) {
+    value = t('quota.label.unlimited');
+  } else if (balance !== undefined) {
+    value = t('quota.codex.creditBalanceValue', { balance });
+  } else {
+    value = credits.has_credits === true ? t('quota.codex.balanceUnknown') : t('quota.status.unknown');
+  }
+
+  return (
+    <div className='border-border/60 flex items-baseline justify-between gap-2 border-t border-dashed pt-3 text-xs'>
+      <span className='text-muted-foreground shrink-0 font-medium'>{t('quota.codex.creditBalance')}</span>
+      <span className='text-foreground text-right font-medium wrap-anywhere tabular-nums'>{value}</span>
+    </div>
+  );
+}
+
 // Cached quota data can outlive the reset credit it describes: a credit that
 // lapsed after the last quota poll is no longer redeemable. Excluding those
 // keeps the "expires at" row from advertising a date in the past.
@@ -1811,6 +1835,7 @@ function QuotaRow({
                     );
                   })}
 
+                <CodexCreditBalance credits={qd.credits} />
                 {qd.additional_rate_limits?.some((limit) => limit.rate_limit) ? (
                   <div className='border-border/60 mt-3 space-y-2 border-t border-dashed pt-3'>
                     <div className='text-muted-foreground text-xs font-medium'>{t('quota.codex.additionalLimits')}</div>

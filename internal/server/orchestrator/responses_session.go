@@ -15,6 +15,7 @@ import (
 	"github.com/looplj/axonhub/internal/log"
 	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/httpclient"
+	"github.com/looplj/axonhub/llm/requestmedia"
 	"github.com/looplj/axonhub/llm/streams"
 	"github.com/looplj/axonhub/llm/transformer/openai/responses"
 	"github.com/looplj/axonhub/llm/transformer/shared"
@@ -82,12 +83,12 @@ func (s *responsesSessionStore) withContinuationSession(ctx context.Context, pre
 	return shared.WithSessionID(ctx, responseSessionID(sessionID))
 }
 
-func (s *responsesSessionStore) lookupOrLoad(ctx context.Context, responseID string) *responsesSessionRecord {
+func (s *responsesSessionStore) lookupOrLoad(ctx context.Context, responseID string) (*responsesSessionRecord, error) {
 	if scope, ok := shared.GetSessionScope(ctx); !ok || strings.TrimSpace(scope) == "" {
-		return nil
+		return nil, nil
 	}
 	if record := s.lookup(ctx, responseID); record != nil || s.load == nil && s.loadWindow == nil {
-		return record
+		return record, nil
 	}
 
 	var requestBody, responseBody []byte
@@ -101,20 +102,26 @@ func (s *responsesSessionStore) lookupOrLoad(ctx context.Context, responseID str
 		requestBody, responseBody, found, err = s.load(ctx, responseID)
 	}
 	if err != nil {
+		if shared.IsResponsesRecoveryError(err) {
+			return nil, err
+		}
 		log.Warn(ctx, "Failed to restore persisted Responses session", log.Cause(err))
-		return nil
+		return nil, nil
 	}
 	if !found {
-		return nil
+		return nil, nil
+	}
+	if requestmedia.HasDiscarded(requestBody) {
+		return nil, shared.ResponsesRecoveryError()
 	}
 
 	var payload map[string]json.RawMessage
 	if json.Unmarshal(requestBody, &payload) != nil || responseSessionString(payload["previous_response_id"]) != "" {
-		return nil
+		return nil, nil
 	}
 	record := decodeResponsesSessionRecord(requestBody, responseBody)
 	if record == nil {
-		return nil
+		return nil, nil
 	}
 	record.origin = origin
 	if origin.ChannelID > 0 {
@@ -123,7 +130,7 @@ func (s *responsesSessionStore) lookupOrLoad(ctx context.Context, responseID str
 		ctx = shared.WithResponsesAttempt(ctx, attempt)
 	}
 	s.recordSnapshot(ctx, requestBody, responseBody, false)
-	return record
+	return record, nil
 }
 
 func decodeResponsesSessionRecord(requestBody, responseBody []byte) *responsesSessionRecord {

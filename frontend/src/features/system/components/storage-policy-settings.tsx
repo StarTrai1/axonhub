@@ -22,9 +22,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useSystemContext } from '../context/system-context';
 import {
   CleanupOption,
+  type StoragePolicy,
   StorageCleanupPreviewItem,
   StorageCleanupResourceType,
   usePreviewStorageCleanup,
@@ -77,19 +79,15 @@ function formatBytes(bytes: number) {
 export function StoragePolicySettings() {
   const { t } = useTranslation();
   const { isLoading, setIsLoading } = useSystemContext();
-  const { data: storagePolicy, isLoading: isLoadingStoragePolicy } = useStoragePolicy();
+  const { hasSystemScope } = usePermissions();
+  const canWrite = hasSystemScope('write_settings');
+  const policyQuery = useStoragePolicy();
   const updateStoragePolicy = useUpdateStoragePolicy();
   const { mutateAsync: previewCleanupAsync, isPending: isPreviewPending } = usePreviewStorageCleanup();
   const startCleanup = useStartStorageCleanup();
   const { data: cleanupJob } = useStorageCleanupJob();
 
-  const [storagePolicyState, setStoragePolicyState] = useState({
-    storeChunks: storagePolicy?.storeChunks ?? false,
-    livePreview: storagePolicy?.livePreview ?? false,
-    storeRequestBody: storagePolicy?.storeRequestBody ?? true,
-    storeResponseBody: storagePolicy?.storeResponseBody ?? true,
-    cleanupOptions: storagePolicy?.cleanupOptions ?? [],
-  });
+  const [draft, setDraft] = useState<Partial<StoragePolicy>>({});
   const [manualDialogOpen, setManualDialogOpen] = useState(false);
   const [manualConfirmOpen, setManualConfirmOpen] = useState(false);
   const [manualSelection, setManualSelection] = useState<ManualSelectionState>(defaultManualSelection);
@@ -97,18 +95,6 @@ export function StoragePolicySettings() {
   const [confirmationText, setConfirmationText] = useState('');
   const [autoConfirmOpen, setAutoConfirmOpen] = useState(false);
   const [autoConfirmationText, setAutoConfirmationText] = useState('');
-
-  useEffect(() => {
-    if (storagePolicy) {
-      setStoragePolicyState({
-        storeChunks: storagePolicy.storeChunks,
-        livePreview: storagePolicy.livePreview,
-        storeRequestBody: storagePolicy.storeRequestBody,
-        storeResponseBody: storagePolicy.storeResponseBody,
-        cleanupOptions: storagePolicy.cleanupOptions,
-      });
-    }
-  }, [storagePolicy]);
 
   const selectedResources = useMemo(
     () =>
@@ -145,10 +131,36 @@ export function StoragePolicySettings() {
     return () => clearTimeout(timer);
   }, [manualDialogOpen, selectedResources, previewCleanupAsync]);
 
+  if (policyQuery.isPending || (policyQuery.isError && policyQuery.isFetching)) {
+    return (
+      <div className='flex h-32 items-center justify-center'>
+        <Loader2 className='h-6 w-6 animate-spin' />
+        <span className='text-muted-foreground ml-2'>{t('common.loading')}</span>
+      </div>
+    );
+  }
+
+  const storagePolicy = policyQuery.data;
+  if (policyQuery.isError || !storagePolicy) {
+    return (
+      <div className='flex items-center gap-3'>
+        <p role='alert'>{t('common.errors.loadFailed')}</p>
+        <Button variant='outline' size='sm' onClick={() => void policyQuery.refetch()}>
+          {t('common.buttons.retry')}
+        </Button>
+      </div>
+    );
+  }
+
+  const storagePolicyState = { ...storagePolicy, ...draft };
+  const storagePolicyDisabled = !canWrite || isLoading || updateStoragePolicy.isPending;
+  const requestBodyZstd = draft.requestBodyZstd ?? storagePolicy.requestBodyZstd;
+  const requestBodyZstdChanged = storagePolicyState.storeRequestBody && requestBodyZstd !== storagePolicy.requestBodyZstd;
+
   const handleCleanupOptionChange = (index: number, field: keyof CleanupOption, value: boolean | number) => {
     const cleanupOptions = [...storagePolicyState.cleanupOptions];
     cleanupOptions[index] = { ...cleanupOptions[index], [field]: value };
-    setStoragePolicyState({ ...storagePolicyState, cleanupOptions });
+    setDraft({ ...draft, cleanupOptions });
   };
 
   const persistStoragePolicy = async () => {
@@ -158,6 +170,8 @@ export function StoragePolicySettings() {
         storeChunks: storagePolicyState.storeChunks,
         livePreview: storagePolicyState.livePreview,
         storeRequestBody: storagePolicyState.storeRequestBody,
+        discardBase64Media: storagePolicyState.discardBase64Media,
+        ...(requestBodyZstdChanged ? { requestBodyZstd } : {}),
         storeResponseBody: storagePolicyState.storeResponseBody,
         cleanupOptions: storagePolicyState.cleanupOptions.map((option) => ({
           resourceType: option.resourceType,
@@ -165,8 +179,11 @@ export function StoragePolicySettings() {
           cleanupDays: option.cleanupDays,
         })),
       });
+      setDraft({});
       setAutoConfirmOpen(false);
       setAutoConfirmationText('');
+    } catch {
+      // The mutation reports the error. Keep the draft available for retry.
     } finally {
       setIsLoading(false);
     }
@@ -227,21 +244,13 @@ export function StoragePolicySettings() {
   };
 
   const hasChanges =
-    !!storagePolicy &&
-    (storagePolicy.storeChunks !== storagePolicyState.storeChunks ||
+    requestBodyZstdChanged ||
+    storagePolicy.discardBase64Media !== storagePolicyState.discardBase64Media ||
+    storagePolicy.storeChunks !== storagePolicyState.storeChunks ||
       storagePolicy.livePreview !== storagePolicyState.livePreview ||
       storagePolicy.storeRequestBody !== storagePolicyState.storeRequestBody ||
       storagePolicy.storeResponseBody !== storagePolicyState.storeResponseBody ||
-      JSON.stringify(storagePolicy.cleanupOptions) !== JSON.stringify(storagePolicyState.cleanupOptions));
-
-  if (isLoadingStoragePolicy) {
-    return (
-      <div className='flex h-32 items-center justify-center'>
-        <Loader2 className='h-6 w-6 animate-spin' />
-        <span className='text-muted-foreground ml-2'>{t('common.loading')}</span>
-      </div>
-    );
-  }
+      JSON.stringify(storagePolicy.cleanupOptions) !== JSON.stringify(storagePolicyState.cleanupOptions);
 
   const cleanupRunning = cleanupJob?.status === 'running';
   const cleanupPhase = cleanupJob?.phase
@@ -258,7 +267,7 @@ export function StoragePolicySettings() {
             <CardTitle>{t('system.storage.policy.title')}</CardTitle>
             <CardDescription>{t('system.storage.policy.description')}</CardDescription>
           </div>
-          <Button variant='outline' size='sm' onClick={() => handleManualDialogOpen(true)} disabled={cleanupRunning || isLoading}>
+          <Button variant='outline' size='sm' onClick={() => handleManualDialogOpen(true)} disabled={cleanupRunning || storagePolicyDisabled}>
             {cleanupRunning ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Play className='mr-2 h-4 w-4' />}
             {cleanupRunning ? t('system.storage.policy.cleanupRunning') : t('system.storage.policy.runCleanupNow')}
           </Button>
@@ -292,11 +301,46 @@ export function StoragePolicySettings() {
                   id={id}
                   className='mt-0.5 shrink-0'
                   checked={storagePolicyState[key]}
-                  onCheckedChange={(checked) => setStoragePolicyState({ ...storagePolicyState, [key]: checked })}
-                  disabled={isLoading}
+                  onCheckedChange={(checked) => setDraft({ ...draft, [key]: checked })}
+                  disabled={storagePolicyDisabled}
                 />
               </div>
             ))}
+            <div className='flex items-start justify-between gap-4 rounded-lg border p-4'>
+              <div className='space-y-1'>
+                <Label htmlFor='storage-policy-request-body-zstd'>{t('system.storage.policy.requestBodyZstd.label')}</Label>
+                <div id='storage-policy-request-body-zstd-description' className='text-muted-foreground space-y-1 text-sm'>
+                  <p>{t('system.storage.policy.requestBodyZstd.description')}</p>
+                  <p>{t('system.storage.policy.requestBodyZstd.upgradeWarning')}</p>
+                </div>
+                {requestBodyZstdChanged && <p className='text-muted-foreground text-sm'>{t('common.unsavedChanges')}</p>}
+              </div>
+              <Switch
+                id='storage-policy-request-body-zstd'
+                data-testid='storage-policy-request-body-zstd'
+                aria-describedby='storage-policy-request-body-zstd-description'
+                checked={requestBodyZstdChanged ? requestBodyZstd : storagePolicy.requestBodyZstd}
+                onCheckedChange={(checked) =>
+                  setDraft((current) => ({ ...current, requestBodyZstd: checked === storagePolicy.requestBodyZstd ? undefined : checked }))
+                }
+                disabled={storagePolicyDisabled || !storagePolicyState.storeRequestBody}
+              />
+            </div>
+            <div className='flex items-center justify-between gap-4 rounded-lg border p-4'>
+              <div className='space-y-0.5'>
+                <Label htmlFor='storage-policy-discard-base64-media'>{t('system.storage.policy.discardBase64Media.label')}</Label>
+                <div id='storage-policy-discard-base64-media-description' className='text-muted-foreground text-sm'>
+                  {t('system.storage.policy.discardBase64Media.description')}
+                </div>
+              </div>
+              <Switch
+                id='storage-policy-discard-base64-media'
+                aria-describedby='storage-policy-discard-base64-media-description'
+                checked={storagePolicyState.discardBase64Media}
+                onCheckedChange={(checked) => setDraft((current) => ({ ...current, discardBase64Media: checked }))}
+                disabled={storagePolicyDisabled || !storagePolicyState.storeRequestBody}
+              />
+            </div>
           </div>
 
           <div className='space-y-4'>
@@ -333,7 +377,7 @@ export function StoragePolicySettings() {
                       <Switch
                         checked={option.enabled}
                         onCheckedChange={(checked) => handleCleanupOptionChange(index, 'enabled', checked)}
-                        disabled={isLoading}
+                        disabled={storagePolicyDisabled}
                       />
                     </div>
                     {option.enabled && (
@@ -351,7 +395,7 @@ export function StoragePolicySettings() {
                             handleCleanupOptionChange(index, 'cleanupDays', Math.max(1, Math.min(3650, Number(event.target.value) || 1)))
                           }
                           className='ml-auto w-24'
-                          disabled={isLoading}
+                          disabled={storagePolicyDisabled}
                         />
                         <span className='text-muted-foreground text-sm'>{t('system.storage.policy.days')}</span>
                       </div>
@@ -363,7 +407,7 @@ export function StoragePolicySettings() {
           </div>
 
           <div className='flex justify-end'>
-            <Button onClick={handleSave} disabled={isLoading || updateStoragePolicy.isPending || !hasChanges} size='sm'>
+            <Button onClick={handleSave} disabled={storagePolicyDisabled || !hasChanges} size='sm'>
               {isLoading || updateStoragePolicy.isPending ? (
                 <Loader2 className='mr-2 h-4 w-4 animate-spin' />
               ) : (
@@ -493,7 +537,7 @@ export function StoragePolicySettings() {
             <AlertDialogCancel>{t('system.storage.policy.runCleanupCancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={runManualCleanup}
-              disabled={startCleanup.isPending || (selectedSensitive && confirmationText !== 'DELETE')}
+              disabled={storagePolicyDisabled || startCleanup.isPending || (selectedSensitive && confirmationText !== 'DELETE')}
               className='bg-destructive text-white hover:bg-destructive/90'
             >
               {startCleanup.isPending && <Loader2 className='mr-2 h-4 w-4 animate-spin' />}
@@ -521,7 +565,7 @@ export function StoragePolicySettings() {
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('system.storage.policy.runCleanupCancel')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void persistStoragePolicy()} disabled={autoConfirmationText !== 'ENABLE'}>
+            <AlertDialogAction onClick={() => void persistStoragePolicy()} disabled={storagePolicyDisabled || autoConfirmationText !== 'ENABLE'}>
               {t('system.storage.policy.enableAutoCleanup')}
             </AlertDialogAction>
           </AlertDialogFooter>

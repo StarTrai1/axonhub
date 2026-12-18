@@ -9,11 +9,32 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
 
+	"github.com/looplj/axonhub/internal/server/biz"
 	"github.com/looplj/axonhub/llm"
 	"github.com/looplj/axonhub/llm/httpclient"
 	"github.com/looplj/axonhub/llm/streams"
 	"github.com/looplj/axonhub/llm/transformer/shared"
 )
+
+func TestDiscardedHistoryRequiresFullInputAfterRestart(t *testing.T) {
+	ctx, _, _, adapter := unifiedHistoryFixture(t)
+	ctx = shared.WithSessionScope(ctx, "discarded-window")
+	policy := &biz.StoragePolicy{StoreRequestBody: true, StoreResponseBody: true, DiscardBase64Media: true}
+	require.NoError(t, adapter.systemService.SetStoragePolicy(ctx, policy))
+	const original = `{"model":"gpt-6.3-astra","input":[{"role":"user","content":[{"type":"input_image","image_url":"data:image/png;base64,YWJj"}]}]}`
+	body := []byte(original)
+	alias := historyResponseAlias("resp_image")
+	require.NoError(t, adapter.saveHistorySnapshot(ctx, alias, body, []byte(`{"id":"resp_image","status":"completed","output":[]}`)))
+	require.Equal(t, original, string(body))
+	policy.DiscardBase64Media = false
+	require.NoError(t, adapter.systemService.SetStoragePolicy(ctx, policy))
+	store := newResponsesSessionStore(func(ctx context.Context, id string) ([]byte, []byte, bool, error) {
+		return adapter.loadHistorySnapshot(ctx, historyResponseAlias(id))
+	})
+	record, err := store.lookupOrLoad(ctx, "resp_image")
+	require.Nil(t, record)
+	require.ErrorIs(t, err, shared.ErrResponsesContinuationUnavailable)
+}
 
 func TestUnifiedHistoryNativeWindowSurvivesUnavailableAncestor(t *testing.T) {
 	ctx, client, state, adapter := unifiedHistoryFixture(t)
@@ -56,7 +77,8 @@ func TestUnifiedHistoryNativeWindowSurvivesUnavailableAncestor(t *testing.T) {
 		return nil, nil, false, nil
 	})
 	store.loadWindow = restarted.loadHistoryWindow
-	record := store.lookupOrLoad(shared.WithSessionScope(ctx, "native-window-owner"), "resp_accepted_native")
+	record, err := store.lookupOrLoad(shared.WithSessionScope(ctx, "native-window-owner"), "resp_accepted_native")
+require.NoError(t, err)
 	require.NotNil(t, record)
 	require.Equal(t, origin, record.origin)
 	require.Contains(t, string(record.input[1]), "source-readable-private-root")
