@@ -533,7 +533,7 @@ func parseStreamErrorEvent(event *httpclient.StreamEvent) *llm.ResponseError {
 
 	// OpenAI-style: {"error":{...}} or {"error":"..."}
 	ep := root.Get("error")
-	if !ep.Exists() {
+	if ep.Type == gjson.Null {
 		return nil
 	}
 

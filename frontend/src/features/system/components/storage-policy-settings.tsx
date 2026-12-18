@@ -407,7 +407,7 @@ export function StoragePolicySettings() {
           </div>
 
           <div className='flex justify-end'>
-            <Button onClick={handleSave} disabled={storagePolicyDisabled || !hasChanges} size='sm'>
+            <Button data-testid='storage-policy-save' onClick={handleSave} disabled={storagePolicyDisabled || !hasChanges} size='sm'>
               {isLoading || updateStoragePolicy.isPending ? (
                 <Loader2 className='mr-2 h-4 w-4 animate-spin' />
               ) : (

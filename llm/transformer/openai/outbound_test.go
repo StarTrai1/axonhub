@@ -611,6 +611,17 @@ func TestOutboundTransformer_AggregateStreamChunks(t *testing.T) {
 	}
 }
 
+func TestStreamNullErrorDoesNotMaskContent(t *testing.T) {
+	transformer, err := NewOutboundTransformer("https://example.test/v1", "synthetic")
+	require.NoError(t, err)
+	event := &httpclient.StreamEvent{Data: []byte(`{"id":"chatcmpl_1","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"ok"}}],"error":null}`)}
+	chunk, err := transformer.(*OutboundTransformer).TransformStreamChunk(t.Context(), event)
+	require.NoError(t, err)
+	require.Equal(t, "ok", *chunk.Choices[0].Delta.Content.Content)
+	event.Type = "error"
+	require.NotNil(t, parseStreamErrorEvent(event))
+}
+
 func TestOutboundTransformer_TransformStreamChunk_StreamErrorEvent(t *testing.T) {
 	transformerInterface, err := NewOutboundTransformer("https://api.openai.com/v1", "test-key")
 	if err != nil {

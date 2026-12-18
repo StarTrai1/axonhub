@@ -134,7 +134,7 @@ func (t *ToolChoice) ToLLMToolChoice() *llm.ToolChoice {
 		choice.NamedToolChoice = &llm.NamedToolChoice{
 			Type: t.NamedToolChoice.Type,
 			Function: llm.ToolFunction{
-				Name: t.NamedToolChoice.Function.Name,
+				Name: t.NamedToolChoice.toolName(),
 			},
 		}
 	}
@@ -144,7 +144,7 @@ func (t *ToolChoice) ToLLMToolChoice() *llm.ToolChoice {
 	if t.AllowedTools != nil {
 		choice.ToolChoice = t.AllowedTools.Mode
 		choice.Tools = lo.Map(t.AllowedTools.Tools, func(tool NamedToolChoice, _ int) llm.ToolOption {
-			return llm.ToolOption{Type: tool.Type, Name: tool.Function.Name}
+			return llm.ToolOption{Type: tool.Type, Name: tool.toolName()}
 		})
 	}
 

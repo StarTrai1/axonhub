@@ -410,14 +410,29 @@ type OpenAIError struct {
 	Detail     llm.ErrorDetail `json:"error"`
 }
 
-// Tool represents a function tool.
+// Tool accepts Chat functions and flat Responses custom declarations on ingress.
 type Tool struct {
 	Type     string   `json:"type"`
 	Function Function `json:"function"`
+
+	Name        string                        `json:"name,omitempty"`
+	Description string                        `json:"description,omitempty"`
+	Format      *llm.ResponseCustomToolFormat `json:"format,omitempty"`
 }
 
 // ToLLMTool converts OpenAI Tool to unified llm.Tool.
 func (t Tool) ToLLMTool() llm.Tool {
+	if t.Type == "custom" && t.Name != "" {
+		return llm.Tool{
+			Type: llm.ToolTypeResponsesCustomTool,
+			ResponseCustomTool: &llm.ResponseCustomTool{
+				Name:        t.Name,
+				Description: t.Description,
+				Format:      t.Format,
+			},
+		}
+	}
+
 	return llm.Tool{
 		Type: t.Type,
 		Function: llm.Function{
@@ -499,6 +514,14 @@ type ToolChoice struct {
 type NamedToolChoice struct {
 	Type     string       `json:"type"`
 	Function ToolFunction `json:"function"`
+	Name     string       `json:"name,omitempty"`
+}
+
+func (t NamedToolChoice) toolName() string {
+	if t.Type == "custom" && t.Name != "" {
+		return t.Name
+	}
+	return t.Function.Name
 }
 
 // AllowedTools is the nested object of an "allowed_tools" tool choice.

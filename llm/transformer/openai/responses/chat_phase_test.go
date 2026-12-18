@@ -1,6 +1,7 @@
 package responses
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -11,6 +12,23 @@ import (
 	"github.com/looplj/axonhub/llm/streams"
 	"github.com/looplj/axonhub/llm/transformer/openai"
 )
+
+func TestChatFlatCustomToolToResponses(t *testing.T) {
+	const declaration = `{"type":"custom","name":"edit","description":"Write a patch","format":{"type":"grammar","syntax":"lark","definition":"start: /.+/"}}`
+	const choice = `{"type":"custom","name":"edit"}`
+	chat, err := openai.NewInboundTransformer().TransformRequest(t.Context(), &httpclient.Request{
+		Headers: http.Header{"Content-Type": {"application/json"}},
+		Body:    []byte(`{"model":"gpt-6.3-astra","messages":[{"role":"user","content":"edit"}],"tools":[` + declaration + `,{"type":"function","function":{"name":"read","parameters":{"type":"object"}}}],"tool_choice":` + choice + `}`),
+	})
+	require.NoError(t, err)
+	outbound, err := NewOutboundTransformer("https://example.test/v1", "synthetic")
+	require.NoError(t, err)
+	wire, err := outbound.TransformRequest(t.Context(), chat)
+	require.NoError(t, err)
+	require.JSONEq(t, declaration, gjson.GetBytes(wire.Body, "tools.0").Raw)
+	require.Equal(t, "read", gjson.GetBytes(wire.Body, "tools.1.name").String())
+	require.JSONEq(t, choice, gjson.GetBytes(wire.Body, "tool_choice").Raw)
+}
 
 func TestChatPlaceholderResponseID(t *testing.T) {
 	inbound := NewInboundTransformer()
