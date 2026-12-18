@@ -1235,6 +1235,8 @@ test('period quota hint keys are aligned between en and zh-CN locales', () => {
 // above; percentages, ownership filtering, reset markers and JSX are production code.
 const apiKeyFunctionNames = [
   'CodexCreditBalance',
+  'CodexAdditionalLimit',
+  'QuotaResetTime',
   'isResetCreditUnexpired',
   'APIKeyQuotaList',
   'MistralQuotaList',
@@ -1298,6 +1300,12 @@ const apiKeyRenderModule = [
   'function useGeneralSettings() { return { data: { currencyCode: "USD" } }; }',
   'function Button({ disabled, children }) { return <button disabled={disabled}>{children}</button>; }',
   'function Zap() { return null; }',
+  'const format = (date) => date.toISOString();',
+  'const AlertDialog = ({ children }) => children, AlertDialogTrigger = AlertDialog;',
+  'const AlertDialogContent = () => null, AlertDialogHeader = AlertDialog, AlertDialogFooter = AlertDialog;',
+  'const AlertDialogTitle = AlertDialog, AlertDialogDescription = AlertDialog, AlertDialogCancel = Button, AlertDialogAction = Button;',
+  'const RadioGroup = AlertDialog, RadioGroupItem = () => null;',
+  'const resetDialogOpen = false, selectedResetID = "", setSelectedResetID = () => {};',
   'const isResetting = false, handleResetCodexQuota = () => {};',
   read('features/system/data/mistral-quota.ts'),
   'function Tooltip({ children }) { return children; }',
@@ -1404,12 +1412,14 @@ test('Codex shows extra credits alongside exhausted usage without enabling a quo
     quotaData: {
       rate_limit: { primary_window: { used_percent: 100 } },
       credits: { has_credits: true, unlimited: false, balance: '12.3456' },
+      additional_rate_limits: [{ limit_name: 'Review pool', rate_limit: { primary_window: { used_percent: 17 } } }],
       _resets: { supported: true, resets: [] },
     },
   });
   assert.equal(badgePercent(channel), 100);
   const html = renderKeyDetails(channel);
   assert.match(html, /100% used.*Credit balance.*12\.3456 Credits.*Available resets.*0 remaining/);
+  assert.match(html, /Review pool.*17%/);
   assert.match(html, /<button disabled="">Reset quota now<\/button>/);
   assert.doesNotMatch(html, /\$|USD/);
 });

@@ -115,10 +115,6 @@ func (s *responsesSessionStore) lookupOrLoad(ctx context.Context, responseID str
 		return nil, shared.ResponsesRecoveryError()
 	}
 
-	var payload map[string]json.RawMessage
-	if json.Unmarshal(requestBody, &payload) != nil || responseSessionString(payload["previous_response_id"]) != "" {
-		return nil, nil
-	}
 	record := decodeResponsesSessionRecord(requestBody, responseBody)
 	if record == nil {
 		return nil, nil

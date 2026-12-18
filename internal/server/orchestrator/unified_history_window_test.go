@@ -78,7 +78,7 @@ func TestUnifiedHistoryNativeWindowSurvivesUnavailableAncestor(t *testing.T) {
 	})
 	store.loadWindow = restarted.loadHistoryWindow
 	record, err := store.lookupOrLoad(shared.WithSessionScope(ctx, "native-window-owner"), "resp_accepted_native")
-require.NoError(t, err)
+	require.NoError(t, err)
 	require.NotNil(t, record)
 	require.Equal(t, origin, record.origin)
 	require.Contains(t, string(record.input[1]), "source-readable-private-root")

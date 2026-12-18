@@ -136,7 +136,7 @@ func TestCheckChannelQuota_CodexCreditsKeepExhaustedRouting(t *testing.T) {
 	require.Equal(t, providerquotastatus.StatusExhausted, persisted.Status)
 	require.False(t, persisted.Ready)
 	require.Equal(t, map[string]any{"has_credits": true, "unlimited": false, "balance": "12.3456"}, persisted.QuotaData["credits"])
-	require.Equal(t, map[string]any{"supported": true, "resets": []any{}}, persisted.QuotaData["_resets"])
+	require.Equal(t, map[string]any{"supported": true, "availableCount": float64(0), "resets": []any{}}, persisted.QuotaData["_resets"])
 	require.NotContains(t, persisted.QuotaData, "_balances")
 
 	cached := svc.GetQuotaStatus(ctx, ch.ID)

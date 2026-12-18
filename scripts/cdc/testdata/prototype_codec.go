@@ -17,10 +17,12 @@ import (
 	"github.com/looplj/axonhub/internal/ent/requestbodychunk"
 )
 
-var cdcBenchSupportedModes = []string{"raw", "all", "preselect"}
-var cdcPrototypeMode string
-var cdcPrototypeCalls, cdcPrototypeBytes int64
-var cdcPrototypeEncoder, cdcPrototypeDecoder = cdcPrototypeNewCodec()
+var (
+	cdcBenchSupportedModes                   = []string{"raw", "all", "preselect"}
+	cdcPrototypeMode                         string
+	cdcPrototypeCalls, cdcPrototypeBytes     int64
+	cdcPrototypeEncoder, cdcPrototypeDecoder = cdcPrototypeNewCodec()
+)
 
 func cdcPrototypeNewCodec() (*zstd.Encoder, *zstd.Decoder) {
 	encoder, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.EncoderLevelFromZstd(1)), zstd.WithEncoderConcurrency(1))
