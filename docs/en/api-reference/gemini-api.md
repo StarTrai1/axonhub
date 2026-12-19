@@ -33,6 +33,8 @@ Reuse a **Gemini** (`gemini`) or **Gemini Vertex AI** (`gemini_vertex`) channel.
 - For Gemini API, use `https://generativelanguage.googleapis.com` and a Gemini API key. Leave the path blank to use `/v1beta/interactions`.
 - For Vertex AI, use `https://aiplatform.googleapis.com/v1`, bind the project and `global` location to the channel credential, and leave the path blank. AxonHub constructs `/v1beta1/projects/{project}/locations/global/interactions` for the selected credential. Interactions supports `global`, `us`, and `eu`, subject to model availability.
 
+Clients such as Pi can also use `POST /v1beta/interactions:createPerUserQuota` or `POST /gemini/v1beta/interactions:createPerUserQuota`. Both aliases use the same AxonHub API key, quota policy and configured Interactions endpoint. The suffix does not change upstream billing.
+
 Send one of the following JSON bodies to `POST /v1beta/interactions` or `POST /gemini/v1beta/interactions` with your AxonHub API key.
 
 ```json

@@ -14,6 +14,27 @@ import (
 	"github.com/looplj/axonhub/llm/httpclient"
 )
 
+func TestPreviousResponseIDBeforeRouting(t *testing.T) {
+	for _, transform := range []func(context.Context, *httpclient.Request) (*llm.Request, error){
+		NewInboundTransformer().TransformRequest,
+		NewWebSocketInboundTransformer().TransformRequest,
+		NewCompactInboundTransformer().TransformRequest,
+	} {
+		for _, fields := range []string{
+			`"previous_response_id":"a","previous_response_id":"b"`,
+			`"previous_response_id":"a","previous_respon\u0073e_id":"b"`,
+			`"PREVIOUS_RESPONSE_ID":"a"`,
+			`"previous_response_id":{"id":"a"}`,
+		} {
+			_, err := transform(t.Context(), &httpclient.Request{Body: []byte(`{"model":"m","input":"text",` + fields + `}`)})
+			require.ErrorContains(t, err, "previous_response_id")
+		}
+	}
+	for _, id := range []string{`"external"`, "null"} {
+		require.NoError(t, validatePreviousResponseID([]byte(`{"previous_response_id":` + id + `,"metadata":{"previous_response_id":123}}`)))
+	}
+}
+
 func TestCompactInboundTransformer_TransformRequest(t *testing.T) {
 	transformer := NewCompactInboundTransformer()
 	ctx := context.Background()

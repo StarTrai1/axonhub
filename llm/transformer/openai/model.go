@@ -410,10 +410,11 @@ type OpenAIError struct {
 	Detail     llm.ErrorDetail `json:"error"`
 }
 
-// Tool accepts Chat functions and flat Responses custom declarations on ingress.
+// Tool accepts Chat declarations and flat Responses custom declarations on ingress.
 type Tool struct {
-	Type     string   `json:"type"`
-	Function Function `json:"function"`
+	Type     string      `json:"type"`
+	Function Function    `json:"function,omitzero"`
+	Custom   *CustomTool `json:"custom,omitempty"`
 
 	Name        string                        `json:"name,omitempty"`
 	Description string                        `json:"description,omitempty"`
@@ -422,6 +423,9 @@ type Tool struct {
 
 // ToLLMTool converts OpenAI Tool to unified llm.Tool.
 func (t Tool) ToLLMTool() llm.Tool {
+	if t.Type == "custom" && t.Custom != nil {
+		return llm.Tool{Type: llm.ToolTypeResponsesCustomTool, ResponseCustomTool: t.Custom.toLLM()}
+	}
 	if t.Type == "custom" && t.Name != "" {
 		return llm.Tool{
 			Type: llm.ToolTypeResponsesCustomTool,
@@ -473,6 +477,7 @@ type ToolCall struct {
 	ID       string       `json:"id,omitempty"`
 	Type     string       `json:"type,omitempty"`
 	Function FunctionCall `json:"function"`
+	Custom   *CustomCall  `json:"custom,omitempty"`
 	Index    int          `json:"index"`
 	// DropIndex omits Index from the marshaled JSON without changing the index tag.
 	DropIndex bool `json:"-"`
@@ -488,6 +493,12 @@ func (tc ToolCall) MarshalJSON() ([]byte, error) {
 	encoded, err := json.Marshal(toolCallAlias(tc))
 	if err != nil {
 		return nil, err
+	}
+	if tc.Custom != nil {
+		encoded, err = sjson.DeleteBytes(encoded, "function")
+		if err != nil {
+			return nil, err
+		}
 	}
 	if !tc.DropIndex {
 		return encoded, nil
@@ -512,12 +523,16 @@ type ToolChoice struct {
 
 // NamedToolChoice represents a named tool choice.
 type NamedToolChoice struct {
-	Type     string       `json:"type"`
-	Function ToolFunction `json:"function"`
-	Name     string       `json:"name,omitempty"`
+	Type     string        `json:"type"`
+	Function ToolFunction  `json:"function,omitzero"`
+	Custom   *ToolFunction `json:"custom,omitempty"`
+	Name     string        `json:"name,omitempty"`
 }
 
 func (t NamedToolChoice) toolName() string {
+	if t.Type == "custom" && t.Custom != nil {
+		return t.Custom.Name
+	}
 	if t.Type == "custom" && t.Name != "" {
 		return t.Name
 	}

@@ -22,6 +22,16 @@ func (tc ToolCall) ToLLMToolCall() llm.ToolCall {
 		Index: tc.Index,
 	}
 
+	// Later deltas can omit type and carry just the free-form input fragment.
+	if tc.Custom != nil && (tc.Type == "custom" || tc.Type == "") {
+		toolCall.Type = llm.ToolTypeResponsesCustomTool
+		toolCall.ResponseCustomToolCall = &llm.ResponseCustomToolCall{
+			CallID: tc.ID,
+			Name:   tc.Custom.Name,
+			Input:  tc.Custom.Input,
+		}
+	}
+
 	extraContent := tc.ExtraContent
 	if extraContent == nil && tc.ExtraFields != nil {
 		extraContent = tc.ExtraFields.ExtraContent

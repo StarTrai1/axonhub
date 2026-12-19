@@ -148,6 +148,18 @@ func (e *StreamEvent) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &wire); err != nil {
 		return err
 	}
+	// OpenResponses uses shorter names for these text events. Share the
+	// decoder across live conversion and aggregation, leaving raw SSE intact.
+	switch string(e.Type) {
+	case "response.reasoning.delta":
+		e.Type = StreamEventTypeReasoningTextDelta
+	case "response.reasoning.done":
+		e.Type = StreamEventTypeReasoningTextDone
+	case "response.reasoning_summary.delta":
+		e.Type = StreamEventTypeReasoningSummaryTextDelta
+	case "response.reasoning_summary.done":
+		e.Type = StreamEventTypeReasoningSummaryTextDone
+	}
 	if len(wire.Status) == 0 || bytes.Equal(wire.Status, []byte("null")) {
 		return nil
 	}

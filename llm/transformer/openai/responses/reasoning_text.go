@@ -4,7 +4,58 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/samber/lo"
 )
+
+type reasoningPartKey struct {
+	outboundTextPart
+	summary bool
+}
+
+// A done event can carry the entire part or extend earlier deltas. Track the
+// raw provider prefix separately from whitespace inserted between summaries.
+func (s *outboundStreamState) reasoningDelta(event StreamEvent) string {
+	done := event.Type == StreamEventTypeReasoningTextDone || event.Type == StreamEventTypeReasoningSummaryTextDone
+	summary := event.Type == StreamEventTypeReasoningSummaryTextDelta || event.Type == StreamEventTypeReasoningSummaryTextDone
+	key := reasoningPartKey{outboundTextPart: textPartKey(event), summary: summary}
+	if summary {
+		key.contentIndex = lo.FromPtr(event.SummaryIndex)
+	}
+	part := s.reasoningParts[key]
+	text := event.Delta
+	if done {
+		text = event.Text
+		if part != nil {
+			var ok bool
+			text, ok = strings.CutPrefix(text, part.String())
+			if !ok {
+				return ""
+			}
+		}
+	}
+	if text == "" {
+		return ""
+	}
+	if part == nil {
+		if s.reasoningParts == nil {
+			s.reasoningParts = make(map[reasoningPartKey]*strings.Builder)
+		}
+		part = &strings.Builder{}
+		s.reasoningParts[key] = part
+	}
+	part.WriteString(text)
+	if !summary || key.itemID == "" {
+		return text
+	}
+	if s.summaryCursors == nil {
+		s.summaryCursors = make(map[string]reasoningSummaryCursor)
+	}
+	cursor := s.summaryCursors[key.itemID]
+	text = cursor.appendDelta(key.contentIndex, text)
+	s.summaryCursors[key.itemID] = cursor
+	return text
+}
 
 // reasoningSummaryCursor preserves provider whitespace when flattening summary parts.
 type reasoningSummaryCursor struct {

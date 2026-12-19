@@ -7,6 +7,8 @@
 - Gemini API 使用基础 URL `https://generativelanguage.googleapis.com` 和 Gemini API key。留空端点路径时使用 `/v1beta/interactions`。
 - Vertex AI 使用基础 URL `https://aiplatform.googleapis.com/v1`，在渠道凭证中绑定项目和 `global`。网关使用所选凭证生成 `/v1beta1/projects/{project}/locations/global/interactions`。路径留空即可。Interactions 仅支持 `global`、`us` 和 `eu`，具体模型的区域可用性以 Google 为准。
 
+Pi 等客户端也可使用 `POST /v1beta/interactions:createPerUserQuota` 或 `POST /gemini/v1beta/interactions:createPerUserQuota`。两个别名均使用相同的 AxonHub API key、额度策略和已配置的 Interactions 上游端点。路径后缀不会改变上游计费方式。
+
 客户端使用 AxonHub 的 API key 调用 `POST /v1beta/interactions` 或 `POST /gemini/v1beta/interactions`。以下三个示例分别展示无状态对话、图片和视频生成。
 
 ```json

@@ -4,6 +4,21 @@ export interface ParsedResponse {
   toolCalls: any[];
 }
 
+function displayChatTool(call: any) {
+  if (!call.custom) return call;
+  return {
+    id: call.id,
+    index: call.index,
+    type: 'function',
+    function: { name: call.custom.name, arguments: call.custom.input ?? '' },
+  };
+}
+
+function reasoningParts(parts: any, type: string): string {
+  if (!Array.isArray(parts)) return '';
+  return parts.filter((part) => part?.type === type).map((part) => part.text).join('');
+}
+
 /**
  * Parses various AI response formats (OpenAI, Anthropic, Gemini, AI SDK)
  * including final bodies and streaming chunks.
@@ -56,7 +71,7 @@ export function parseResponse(body?: any, chunks?: any[] | null): ParsedResponse
       }
 
       if (Array.isArray(message.tool_calls)) {
-        collectedToolCalls = message.tool_calls;
+        collectedToolCalls = message.tool_calls.map(displayChatTool);
       }
     }
 
@@ -79,25 +94,20 @@ export function parseResponse(body?: any, chunks?: any[] | null): ParsedResponse
     if (!fullContent && !fullReasoning && collectedToolCalls.length === 0 && Array.isArray(outputItems)) {
       outputItems.forEach((item: any) => {
         if (item.type === 'reasoning') {
-          // Reasoning item with summary text parts
-          if (Array.isArray(item.summary)) {
-            item.summary.forEach((s: any) => {
-              if (s.type === 'summary_text') fullReasoning += s.text || '';
-            });
-          }
+          fullReasoning += reasoningParts(item.summary, 'summary_text') || reasoningParts(item.content, 'reasoning_text');
         } else if (item.type === 'message' && Array.isArray(item.content)) {
           // Message item with output_text content parts
           item.content.forEach((c: any) => {
             if (c.type === 'output_text') fullContent += c.text || '';
           });
-        } else if (item.type === 'function_call') {
+        } else if (item.type === 'function_call' || item.type === 'custom_tool_call') {
           // Function call item
           collectedToolCalls.push({
             id: item.call_id || item.id,
             type: 'function',
             function: {
               name: item.name || 'unknown',
-              arguments: item.arguments || '{}',
+              arguments: item.type === 'custom_tool_call' ? item.input ?? '' : item.arguments || '{}',
             },
           });
         }
@@ -126,6 +136,7 @@ export function parseResponse(body?: any, chunks?: any[] | null): ParsedResponse
 
     // OpenAI Responses API state: keyed by item_id
     const responsesApiToolMap = new Map<string, { id: string; name: string; arguments: string }>();
+    const reasoningItems = new Map<string, { summary: Map<number, string>; content: Map<number, string> }>();
     let isResponsesApiFormat = false;
 
     // Gemini API state
@@ -140,22 +151,34 @@ export function parseResponse(body?: any, chunks?: any[] | null): ParsedResponse
       if (eventType?.startsWith('response.')) {
         isResponsesApiFormat = true;
 
-        if (eventType === 'response.reasoning_summary_text.delta') {
-          fullReasoning += data.delta || '';
+        const reasoning = /^response\.reasoning(_summary)?(?:_text)?\.(delta|done)$/.exec(eventType);
+        if (reasoning) {
+          const key = data.item_id || String(data.output_index ?? 0);
+          const item = reasoningItems.get(key) ?? { summary: new Map<number, string>(), content: new Map<number, string>() };
+          reasoningItems.set(key, item);
+          const parts = reasoning[1] ? item.summary : item.content;
+          const index = (reasoning[1] ? data.summary_index : data.content_index) ?? 0;
+          const current = parts.get(index) ?? '';
+          if (reasoning[2] === 'delta') parts.set(index, current + (data.delta || ''));
+          else if (typeof data.text === 'string' && data.text.startsWith(current)) parts.set(index, data.text);
         } else if (eventType === 'response.output_text.delta') {
           fullContent += data.delta || '';
-        } else if (eventType === 'response.function_call_arguments.delta') {
-          const itemId = data.item_id || '';
-          if (itemId && responsesApiToolMap.has(itemId)) {
-            responsesApiToolMap.get(itemId)!.arguments += data.delta || '';
-          }
-        } else if (eventType === 'response.output_item.added') {
+        } else if (eventType === 'response.function_call_arguments.delta' || eventType === 'response.custom_tool_call_input.delta') {
+          const call = responsesApiToolMap.get(data.item_id);
+          if (call) call.arguments += data.delta || '';
+        } else if (eventType === 'response.custom_tool_call_input.done') {
+          const call = responsesApiToolMap.get(data.item_id);
+          if (call && typeof data.input === 'string' && data.input.startsWith(call.arguments)) call.arguments = data.input;
+        } else if (eventType === 'response.output_item.added' || eventType === 'response.output_item.done') {
           const item = data.item;
-          if (item?.type === 'function_call') {
-            responsesApiToolMap.set(item.id || item.call_id, {
-              id: item.call_id || item.id,
-              name: item.name || 'unknown',
-              arguments: item.arguments || '',
+          if (item?.type === 'function_call' || item?.type === 'custom_tool_call') {
+            const key = item.id || item.call_id;
+            const previous = responsesApiToolMap.get(key);
+            const input = item.type === 'custom_tool_call' ? item.input : item.arguments;
+            responsesApiToolMap.set(key, {
+              id: item.call_id || previous?.id || item.id,
+              name: item.name || previous?.name || 'unknown',
+              arguments: input || previous?.arguments || '',
             });
           }
         }
@@ -224,7 +247,8 @@ export function parseResponse(body?: any, chunks?: any[] | null): ParsedResponse
         if (delta.reasoning_content) fullReasoning += delta.reasoning_content;
 
         if (Array.isArray(delta.tool_calls)) {
-          delta.tool_calls.forEach((tc: any) => {
+          delta.tool_calls.forEach((call: any) => {
+            const tc = displayChatTool(call);
             const index = tc.index ?? 0;
             if (!openaiToolCallMap.has(index)) {
               openaiToolCallMap.set(index, {
@@ -273,6 +297,10 @@ export function parseResponse(body?: any, chunks?: any[] | null): ParsedResponse
         fullContent += chunk;
       }
     });
+
+    for (const item of reasoningItems.values()) {
+      fullReasoning += Array.from(item.summary.values()).join('') || Array.from(item.content.values()).join('');
+    }
 
     // Aggregate OpenAI Responses API tool calls
     if (isResponsesApiFormat && responsesApiToolMap.size > 0) {

@@ -121,10 +121,12 @@ func RequestFromLLM(ctx context.Context, r *llm.Request, reasoningField Reasonin
 		}
 	}
 
-	// Convert Tools – only include function tools; other types
-	// (image_generation, responses_custom_tool, etc.) are not supported
-	// by the Chat Completions API and must be filtered out.
+	// Preserve native Chat custom tools. Keep the compatibility filter for
+	// Responses clients targeting function-only Chat providers.
 	req.Tools = lo.FilterMap(r.Tools, func(t llm.Tool, _ int) (Tool, bool) {
+		if r.APIFormat == llm.APIFormatOpenAIChatCompletion && t.Type == llm.ToolTypeResponsesCustomTool && t.ResponseCustomTool != nil {
+			return customToolFromLLM(t.ResponseCustomTool), true
+		}
 		return ToolFromLLM(t), t.Type == llm.ToolTypeFunction
 	})
 
@@ -532,10 +534,7 @@ func ToolChoiceFromLLM(tc *llm.ToolChoice) *ToolChoice {
 	choice := &ToolChoice{ToolChoice: tc.ToolChoice}
 
 	if tc.NamedToolChoice != nil {
-		choice.NamedToolChoice = &NamedToolChoice{
-			Type:     tc.NamedToolChoice.Type,
-			Function: ToolFunction{Name: tc.NamedToolChoice.Function.Name},
-		}
+		choice.NamedToolChoice = lo.ToPtr(namedChatChoice(tc.NamedToolChoice.Type, tc.NamedToolChoice.Function.Name))
 
 		// An allowed_tools choice nests its mode and tool subset; the plain
 		// named shape would emit an empty function name and silently lift the
@@ -545,7 +544,7 @@ func ToolChoiceFromLLM(tc *llm.ToolChoice) *ToolChoice {
 			choice.AllowedTools = &AllowedTools{
 				Mode: tc.ToolChoice,
 				Tools: lo.Map(tc.Tools, func(o llm.ToolOption, _ int) NamedToolChoice {
-					return NamedToolChoice{Type: o.Type, Function: ToolFunction{Name: o.Name}}
+					return namedChatChoice(o.Type, o.Name)
 				}),
 			}
 		}
@@ -577,6 +576,16 @@ func ToolCallFromLLM(tc llm.ToolCall) ToolCall {
 			Arguments: tc.Function.Arguments,
 		},
 		Index: tc.Index,
+	}
+
+	if custom := tc.ResponseCustomToolCall; custom != nil {
+		toolCall.Type = "custom"
+		toolCall.Custom = &CustomCall{Input: custom.Input}
+		// Responses carries the original name on every input delta. Chat
+		// clients concatenate deltas, so send it only with the identity.
+		if tc.ID != "" || custom.CallID == "" {
+			toolCall.Custom.Name = custom.Name
+		}
 	}
 
 	if raw, ok := tc.TransformerMetadata[TransformerMetadataKeyGoogleThoughtSignature].(string); ok && raw != "" {

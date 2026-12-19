@@ -609,6 +609,71 @@ func TestOutboundTransformer_TransformStream_UsesFinalEncryptedContentPerReasoni
 	require.Equal(t, []string{"rs_1", "rs_2"}, sourceIDs)
 }
 
+func TestOpenResponsesReasoningAliases(t *testing.T) {
+	trans, err := NewOutboundTransformer("https://example.test/v1", "synthetic")
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		name, index string
+	}{
+		{"reasoning", "content_index"},
+		{"reasoning_summary", "summary_index"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			event := func(kind, field, value string) *httpclient.StreamEvent {
+				name := "response." + tc.name + "." + kind
+				return &httpclient.StreamEvent{
+					Type: name,
+					Data: fmt.Appendf(nil, `{"type":%q,"output_index":0,"item_id":"rs_1",%q:0,%q:%q}`, name, tc.index, field, value),
+				}
+			}
+			events := []*httpclient.StreamEvent{
+				{Data: []byte(`{"type":"response.created","response":{"id":"resp_1","model":"example","status":"in_progress","output":[]}}`)},
+				{Data: []byte(`{"type":"response.output_item.added","output_index":0,"item":{"id":"rs_1","type":"reasoning","status":"in_progress"}}`)},
+				event("delta", "delta", "first"),
+				event("done", "text", "first tail"),
+				event("done", "text", "first tail"),
+				{Data: []byte(`{"type":"response.completed","response":{"id":"resp_1","model":"example","status":"completed","output":[]}}`)},
+			}
+			stream, err := trans.TransformStream(t.Context(), nil, streams.SliceStream(events))
+			require.NoError(t, err)
+			chunks, err := streams.All(stream)
+			require.NoError(t, err)
+			var deltas []string
+			for _, chunk := range chunks {
+				for _, choice := range chunk.Choices {
+					if choice.Delta != nil && choice.Delta.ReasoningContent != nil {
+						require.Equal(t, "rs_1", choice.Delta.ID)
+						deltas = append(deltas, *choice.Delta.ReasoningContent)
+					}
+				}
+			}
+			require.Equal(t, []string{"first", " tail"}, deltas)
+			aggregated, _, err := AggregateStreamChunks(t.Context(), events)
+			require.NoError(t, err)
+			var response Response
+			require.NoError(t, json.Unmarshal(aggregated, &response))
+			require.Len(t, response.Output, 1)
+			require.Equal(t, "first tail", reasoningItemText(response.Output[0]))
+			require.Contains(t, string(events[2].Data), "response."+tc.name+".delta")
+		})
+	}
+}
+
+func TestReasoningDoneIsScopedToItemAndPart(t *testing.T) {
+	state := &outboundStreamState{}
+	event := StreamEvent{Type: StreamEventTypeReasoningSummaryTextDone, ItemID: lo.ToPtr("rs"), Text: "one"}
+	require.Equal(t, "one", state.reasoningDelta(event))
+	event.SummaryIndex = lo.ToPtr(1)
+	event.Text = "two"
+	require.Equal(t, "\n\ntwo", state.reasoningDelta(event))
+	event.Text = "different"
+	require.Empty(t, state.reasoningDelta(event))
+	event.Type = StreamEventTypeReasoningTextDone
+	require.Equal(t, "different", state.reasoningDelta(event))
+	event.ItemID = lo.ToPtr("rs_other")
+	require.Equal(t, "different", state.reasoningDelta(event))
+}
+
 func TestOutboundTransformer_TransformStream_AssociatesReasoningSummaryWithItem(t *testing.T) {
 	trans, err := NewOutboundTransformer("https://api.openai.com", "test-api-key")
 	require.NoError(t, err)

@@ -43,13 +43,14 @@ type geminiThinkingCapability struct {
 }
 
 var (
-	geminiLowHigh       = []string{"low", "high"}
-	geminiMinimalHigh   = []string{"minimal", "high"}
-	geminiLowToHigh     = []string{"low", "medium", "high"}
-	geminiMinimalToHigh = []string{"minimal", "low", "medium", "high"}
-	geminiLowToXHigh    = []string{"low", "medium", "high", "xhigh"}
-	geminiNoThinking    = geminiThinkingCapability{known: true}
-	geminiReleaseToken  = regexp.MustCompile(`^(preview|latest|exp|it|customtools|\d+|[ae]?\d+b)$`)
+	geminiLowHigh        = []string{"low", "high"}
+	geminiMinimalHigh    = []string{"minimal", "high"}
+	geminiLowToHigh      = []string{"low", "medium", "high"}
+	geminiMinimalToHigh  = []string{"minimal", "low", "medium", "high"}
+	geminiLowToXHigh     = []string{"low", "medium", "high", "xhigh"}
+	geminiMinimalToXHigh = []string{"minimal", "low", "medium", "high", "xhigh"}
+	geminiNoThinking     = geminiThinkingCapability{known: true}
+	geminiReleaseToken   = regexp.MustCompile(`^(preview|latest|exp|it|customtools|\d+|[ae]?\d+b)$`)
 
 	// Listed models only. Variants such as image, TTS or live models differ from
 	// their text siblings, so they are separate entries rather than prefix matches.
@@ -79,6 +80,7 @@ var (
 		{"gemini-4-hydrogen", geminiThinkingCapability{known: true, levels: geminiLowToXHigh}},
 		{"gemini-4-carbon", geminiThinkingCapability{known: true, levels: geminiLowToHigh}},
 		{"gemini-4-argon", geminiThinkingCapability{known: true, levels: geminiLowToHigh}},
+		{"gemini-helium", geminiThinkingCapability{known: true, levels: geminiMinimalToXHigh}},
 		{"gemma-4", geminiThinkingCapability{known: true, levels: geminiMinimalHigh}},
 	}
 )

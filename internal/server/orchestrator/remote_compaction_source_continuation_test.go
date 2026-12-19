@@ -180,6 +180,51 @@ func TestResponsesRejectedNativeSourceDeltaFailures(t *testing.T) {
 	}
 }
 
+func TestStandaloneCompactScopesThePreviousResponse(t *testing.T) {
+	ctx, client, owner, adapter := rejectedCompactionStorage(t)
+	seedCompactionPredecessorChain(t, ctx, client, owner)
+	for _, tc := range []struct {
+		name, id string
+		key      *ent.APIKey
+		reject   bool
+	}{
+		{"owned", "resp_delta", owner, false},
+		{"external", "outside", owner, false},
+		{"other key", "resp_delta", &ent.APIKey{ID: owner.ID + 1, ProjectID: owner.ProjectID}, true},
+		{"other project", "resp_delta", &ent.APIKey{ID: owner.ID, ProjectID: owner.ProjectID + 1}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			caller := contexts.WithProjectID(contexts.WithAPIKey(ctx, tc.key), tc.key.ProjectID)
+			state := &PersistenceState{APIKey: tc.key}
+			m := &remoteCompactionMiddleware{
+				inbound:  &PersistentInboundTransformer{state: state},
+				adapter:  adapter,
+				executor: &responsesReasoningPipelineExecutor{},
+			}
+			body := []byte(`{"model":"gpt-6-astra","previous_response_id":"` + tc.id + `"}`)
+			req := &llm.Request{Model: "gpt-6-astra", RequestType: llm.RequestTypeCompact, RawRequest: &httpclient.Request{Body: body}}
+			got, err := m.OnInboundLlmRequest(caller, req)
+			if tc.reject {
+				var failure *llm.ResponseError
+				require.ErrorAs(t, err, &failure)
+				require.Equal(t, "compaction_history_unavailable", failure.Detail.Code)
+				require.Nil(t, got)
+				require.Nil(t, state.unifiedHistorySource)
+				return
+			}
+			require.NoError(t, err)
+			require.Same(t, req, got)
+			require.NotNil(t, state.unifiedHistorySource)
+			if tc.id == "resp_delta" {
+				require.Contains(t, string(state.unifiedHistorySource.body), "original unabridged task")
+				require.NotContains(t, string(state.unifiedHistorySource.body), "previous_response_id")
+			} else {
+				require.Equal(t, tc.id, gjson.GetBytes(state.unifiedHistorySource.body, "previous_response_id").String())
+			}
+		})
+	}
+}
+
 func TestResponsesRejectedNativeSourceDeltaKeepsSessionCertification(t *testing.T) {
 	ctx, client, owner, adapter := rejectedCompactionStorage(t)
 	seedCompactionPredecessorChain(t, ctx, client, owner)

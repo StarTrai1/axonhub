@@ -71,6 +71,9 @@ func TestThinkingAcrossGeminiOutboundPaths(t *testing.T) {
 		{model: "gemini-4-argon", levels: []string{"low", "low", "low", "medium", "high", "high", "high"}},
 		{model: "models/Gemini-4-Neon-Preview", levels: []string{"low", "low", "low", "medium", "high", "xhigh", "xhigh"}},
 		{model: "gemini-4-hydrogen", levels: []string{"low", "low", "low", "medium", "high", "xhigh", "xhigh"}},
+		{model: "gemini-helium", levels: []string{"minimal", "minimal", "low", "medium", "high", "xhigh", "xhigh"}},
+		{model: "models/Gemini-Helium-Preview", levels: []string{"minimal", "minimal", "low", "medium", "high", "xhigh", "xhigh"}},
+		{model: "gemini-helium-image"},
 		{model: "gemma-4-31b-it", levels: []string{"minimal", "minimal", "minimal", "high", "high", "high", "high"}},
 		{model: "gemini-3.1-flash-lite-image", levels: []string{"minimal", "minimal", "minimal", "high", "high", "high", "high"}},
 		{model: "gemini-3-pro-image", levels: []string{"low", "low", "low", "high", "high", "high", "high"}},
@@ -160,6 +163,8 @@ func TestThinkingAcrossGeminiOutboundPaths(t *testing.T) {
 			}{
 				{"budget takes precedence over effort", llm.Request{Model: "gemini-4-carbon", ReasoningEffort: "none", ReasoningBudget: lo.ToPtr(int64(8192))}, "medium", nil, true},
 				{"oversized budget stays level", llm.Request{Model: "gemini-4-neon", ReasoningBudget: lo.ToPtr(int64(50000))}, "xhigh", nil, true},
+				{"helium zero budget uses minimal level", llm.Request{Model: "gemini-helium", ReasoningBudget: lo.ToPtr(int64(0))}, "minimal", nil, true},
+				{"helium large budget stays level", llm.Request{Model: "gemini-helium", ReasoningBudget: lo.ToPtr(int64(32768))}, "xhigh", nil, true},
 				{"zero budget maps to lowest level", llm.Request{Model: "gemini-3-flash", ReasoningBudget: lo.ToPtr(int64(0))}, "minimal", nil, true},
 				{"dynamic level model budget is omitted", llm.Request{Model: "gemini-4-neon", ReasoningBudget: lo.ToPtr(int64(-1))}, "", nil, false},
 				{"dynamic 2.5 budget is preserved", llm.Request{Model: "gemini-2.5-pro", ReasoningBudget: lo.ToPtr(int64(-1))}, "", lo.ToPtr(int64(-1)), true},

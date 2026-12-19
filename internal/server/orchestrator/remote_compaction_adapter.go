@@ -179,6 +179,18 @@ func (m *remoteCompactionMiddleware) OnInboundLlmRequest(ctx context.Context, re
 		}
 		m.historySource, err = m.adapter.resolveRetainedContinuation(ctx, &remoteCompactionSource{body: body, headers: req.RawRequest.Headers}, m.inbound.state, true)
 		if missingHistoryPredecessor(err) && !localBridge {
+			// Standalone compact has no live Responses lane. Preserve the HTTP
+			// fallback for external IDs only when there is no completed origin.
+			if req.RequestType == llm.RequestTypeCompact {
+				previous := gjson.GetBytes(body, "previous_response_id").String()
+				if m.adapter.requestService == nil {
+					return nil, compactionSourceContinuationUnavailable("cannot verify the previous response")
+				}
+				known, lookupErr := m.adapter.requestService.HasCompletedResponsesOrigin(ctx, previous)
+				if lookupErr != nil || known {
+					return nil, compactionSourceContinuationUnavailable("cannot verify the previous response")
+				}
+			}
 			// A live native connection may still own this delta. Its accepted output
 			// must not depend on the gateway's older plaintext coverage.
 			m.historySource = &remoteCompactionSource{body: body, headers: req.RawRequest.Headers}

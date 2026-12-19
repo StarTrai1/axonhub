@@ -75,7 +75,7 @@ type outboundStreamState struct {
 	textMeaningful      bool
 	refusalParts        map[outboundTextPart]*outboundTextState
 	refusalDelivered    bool
-	reasoningContent    strings.Builder
+	reasoningParts      map[reasoningPartKey]*strings.Builder
 	summaryCursors      map[string]reasoningSummaryCursor
 	currentMessagePhase *string
 
@@ -706,20 +706,12 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 	case StreamEventTypeOutputTextDelta:
 		resp.Choices = []llm.Choice{{Index: 0, Delta: s.textDelta(streamEvent, streamEvent.Delta)}}
 
-	case StreamEventTypeReasoningSummaryTextDelta, StreamEventTypeReasoningTextDelta:
+	case StreamEventTypeReasoningSummaryTextDelta, StreamEventTypeReasoningTextDelta,
+		StreamEventTypeReasoningSummaryTextDone, StreamEventTypeReasoningTextDone:
 		itemID := lo.FromPtr(streamEvent.ItemID)
-		delta := streamEvent.Delta
-		if itemID != "" && delta != "" && streamEvent.Type == StreamEventTypeReasoningSummaryTextDelta {
-			if s.state.summaryCursors == nil {
-				s.state.summaryCursors = make(map[string]reasoningSummaryCursor)
-			}
-			cursor := s.state.summaryCursors[itemID]
-			delta = cursor.appendDelta(lo.FromPtr(streamEvent.SummaryIndex), delta)
-			s.state.summaryCursors[itemID] = cursor
-		}
-		s.state.reasoningContent.WriteString(delta)
-		if itemID == "" {
-			return nil // Intentionally skip an unassociated reasoning delta
+		delta := s.state.reasoningDelta(streamEvent)
+		if itemID == "" || delta == "" {
+			return nil
 		}
 		resp.TransformerMetadata = map[string]any{
 			responsesReasoningItemTransformerMetadataKey: map[string]any{
@@ -743,10 +735,6 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 			return nil
 		}
 		resp.Choices = []llm.Choice{{Index: 0, Delta: delta}}
-
-	case StreamEventTypeReasoningSummaryTextDone, StreamEventTypeReasoningTextDone:
-		// Reasoning content completed - skip, content was already streamed via deltas
-		return nil // Intentionally skip this event
 
 	case StreamEventTypeOutputItemDone:
 		if streamEvent.Item == nil {
@@ -1127,7 +1115,7 @@ func (s *responsesOutboundStream) steeringEventEndsTurn(event StreamEvent) bool 
 func (s *responsesOutboundStream) hasGeneratedOutput() bool {
 	return llm.HasTerminalHostedSearch(s.state.transformerMetadata) || s.state.reasoningOutputEmitted || len(s.state.toolCalls) > 0 ||
 		s.state.textMeaningful || s.state.refusalDelivered ||
-		s.state.reasoningContent.Len() > 0 ||
+		len(s.state.reasoningParts) > 0 ||
 		len(s.state.pendingReasoningEncryptedContent) > 0
 }
 

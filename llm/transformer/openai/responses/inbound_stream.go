@@ -903,7 +903,7 @@ func (s *responsesInboundStream) handleToolCalls(toolCalls []llm.ToolCall) error
 			if err := s.handleWebSearchCallDelta(tc); err != nil {
 				return err
 			}
-		case tc.ResponseCustomToolCall != nil:
+		case tc.ResponseCustomToolCall != nil || s.toolCalls[toolCallIndex].ResponseCustomToolCall != nil:
 			if err := s.handleCustomToolCallDelta(tc); err != nil {
 				return err
 			}
@@ -929,11 +929,10 @@ func (s *responsesInboundStream) initToolCall(tc llm.ToolCall) error {
 	}
 
 	s.toolCalls[toolCallIndex] = &llm.ToolCall{
-		Index:                  toolCallIndex,
-		ID:                     tc.ID,
-		Type:                   tc.Type,
-		Async:                  tc.Async,
-		ResponseCustomToolCall: tc.ResponseCustomToolCall,
+		Index: toolCallIndex,
+		ID:    tc.ID,
+		Type:  tc.Type,
+		Async: tc.Async,
 		Function: llm.FunctionCall{
 			Name:      tc.Function.Name,
 			Namespace: tc.Function.Namespace,
@@ -945,7 +944,7 @@ func (s *responsesInboundStream) initToolCall(tc llm.ToolCall) error {
 	// A Responses function_call must include its name in output_item.added for
 	// clients to route it. Some upstreams provide that identity only in a later
 	// arguments delta or done event, so retain the call until it is known.
-	if tc.ResponseCustomToolCall == nil && tc.Function.Name == "" {
+	if tc.ResponseCustomToolCall != nil || tc.Function.Name == "" {
 		return nil
 	}
 
@@ -1140,9 +1139,41 @@ func (s *responsesInboundStream) handleInlineToolResults(results []llm.InlineToo
 
 func (s *responsesInboundStream) handleCustomToolCallDelta(tc llm.ToolCall) error {
 	toolCallIndex := tc.Index
-	s.toolCalls[toolCallIndex].ResponseCustomToolCall.Input += tc.ResponseCustomToolCall.Input
-
-	if tc.ResponseCustomToolCall.Input != "" {
+	stored := s.toolCalls[toolCallIndex]
+	if tc.Function.Name != "" || tc.Function.Arguments != "" || stored.Function.Arguments != "" {
+		return fmt.Errorf("mixed function and custom inputs at index %d", toolCallIndex)
+	}
+	if stored.ResponseCustomToolCall == nil {
+		if s.toolCallItemStarted[toolCallIndex] {
+			return fmt.Errorf("tool call changed to custom input at index %d", toolCallIndex)
+		}
+		// The first Chat fragment may already carry input. Accumulate on a
+		// separate object so the caller's delta stays unchanged.
+		stored.ResponseCustomToolCall = &llm.ResponseCustomToolCall{}
+	}
+	call := stored.ResponseCustomToolCall
+	fragment := lo.FromPtr(tc.ResponseCustomToolCall)
+	delta := fragment.Input
+	call.Input += delta
+	if !s.toolCallItemStarted[toolCallIndex] {
+		if fragment.Name != "" {
+			call.Name = fragment.Name
+		}
+		if fragment.CallID != "" {
+			stored.ID = fragment.CallID
+		} else if tc.ID != "" {
+			stored.ID = tc.ID
+		}
+		call.CallID = stored.ID
+		if call.Name == "" || call.CallID == "" {
+			return nil
+		}
+		if err := s.startToolCallItem(toolCallIndex); err != nil {
+			return err
+		}
+		delta = call.Input
+	}
+	if delta != "" {
 		itemID := customToolItemID(*s.toolCalls[toolCallIndex])
 		if itemID == "" {
 			itemID = s.currentItemID
@@ -1152,7 +1183,7 @@ func (s *responsesInboundStream) handleCustomToolCallDelta(tc llm.ToolCall) erro
 			Type:        StreamEventTypeCustomToolCallInputDelta,
 			ItemID:      &itemID,
 			OutputIndex: s.toolCallOutputIndex[toolCallIndex],
-			Delta:       tc.ResponseCustomToolCall.Input,
+			Delta:       delta,
 		})
 		if err != nil {
 			return fmt.Errorf("failed to enqueue custom_tool_call_input.delta event: %w", err)
@@ -1346,6 +1377,9 @@ func (s *responsesInboundStream) closeCurrentOutputItem() error {
 	// truncated JSON argument must never be advertised as a completed Responses
 	// item because clients persist and replay completed tool calls.
 	for idx, tc := range s.toolCalls {
+		if call := tc.ResponseCustomToolCall; s.hasFinished && call != nil && (call.Name == "" || call.CallID == "") {
+			return fmt.Errorf("missing custom tool name or call ID at index %d", idx)
+		}
 		if s.toolCallItemStarted[idx] && tc.ResponseCustomToolCall == nil && !isAnthropicWebSearchToolCall(*tc) && !validFunctionArguments(tc.Function.Arguments) {
 			return fmt.Errorf("invalid function call arguments from upstream for %q", tc.Function.Name)
 		}

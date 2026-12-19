@@ -153,6 +153,7 @@ func AggregateStreamChunks(ctx context.Context, chunks []*httpclient.StreamEvent
 		// Map to track unique citations
 		citationsMap = make(map[string]struct{})
 		indexer      = newToolCallIndexer()
+		hasCustom    bool
 	)
 
 	for _, chunk := range chunks {
@@ -292,6 +293,17 @@ func AggregateStreamChunks(ctx context.Context, chunks []*httpclient.StreamEvent
 
 						if deltaToolCall.Type != "" {
 							choiceAgg.toolCalls[toolCallIndex].Type = deltaToolCall.Type
+						}
+						if custom := deltaToolCall.Custom; custom != nil && (deltaToolCall.Type == "custom" || deltaToolCall.Type == "") {
+							hasCustom = true
+							call := choiceAgg.toolCalls[toolCallIndex]
+							if call.ResponseCustomToolCall == nil {
+								call.ResponseCustomToolCall = &llm.ResponseCustomToolCall{}
+							}
+							if custom.Name != "" {
+								call.ResponseCustomToolCall.Name = custom.Name
+							}
+							call.ResponseCustomToolCall.Input += custom.Input
 						}
 					}
 				}
@@ -554,7 +566,15 @@ func AggregateStreamChunks(ctx context.Context, chunks []*httpclient.StreamEvent
 		sort.Strings(citations)
 	}
 
-	data, err := json.Marshal(aggregatedChatResponse{Response: response, Citations: citations})
+	var payload any = aggregatedChatResponse{Response: response, Citations: citations}
+	if hasCustom {
+		// Project custom calls back to Chat's custom.input, without exposing
+		// the unified response_custom_tool_call field in stored responses.
+		chat := ResponseFromLLM(response)
+		chat.Citations = citations
+		payload = chat
+	}
+	data, err := json.Marshal(payload)
 	if err != nil {
 		return nil, llm.ResponseMeta{}, err
 	}

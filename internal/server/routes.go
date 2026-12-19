@@ -340,14 +340,6 @@ func SetupRoutes(server *Server, handlers Handlers, client *ent.Client, services
 	}
 
 	{
-		registerGeminiRoutes := func(group *gin.RouterGroup) {
-			group.POST("/interactions", handlers.Gemini.Interactions)
-			group.GET("/interactions/:id", handlers.Gemini.GetInteraction)
-			group.DELETE("/interactions/:id", handlers.Gemini.DeleteInteraction)
-			group.POST("/models/*action", handlers.Gemini.GenerateContent)
-			group.GET("/models", handlers.Gemini.ListModels)
-		}
-
 		geminiGroup := server.Group("/gemini/:gemini-api-version",
 			middleware.WithLLMTimeout(server.Config.LLMRequestTimeout, server.Config.LLMStreamRequestTimeout),
 			middleware.WithStreamIdleTimeout(server.Config.LLMStreamIdleTimeout),
@@ -360,7 +352,7 @@ func SetupRoutes(server *Server, handlers Handlers, client *ent.Client, services
 			middleware.WithTrace(server.Config.Trace, services.TraceService),
 		)
 
-		registerGeminiRoutes(geminiGroup)
+		registerGeminiRoutes(geminiGroup, handlers.Gemini)
 
 		// Alias for Gemini API
 		geminiAliasGroup := server.Group("/v1beta",
@@ -375,8 +367,19 @@ func SetupRoutes(server *Server, handlers Handlers, client *ent.Client, services
 			middleware.WithTrace(server.Config.Trace, services.TraceService),
 		)
 
-		registerGeminiRoutes(geminiAliasGroup)
+		registerGeminiRoutes(geminiAliasGroup, handlers.Gemini)
 	}
+}
+
+func registerGeminiRoutes(group *gin.RouterGroup, handlers *api.GeminiHandlers) {
+	group.POST("/interactions", handlers.Interactions)
+	// Pi uses the literal RPC suffix. Keep AxonHub authentication, quota
+	// checks and the configured upstream endpoint identical on both routes.
+	group.POST(`/interactions\:createPerUserQuota`, handlers.Interactions)
+	group.GET("/interactions/:id", handlers.GetInteraction)
+	group.DELETE("/interactions/:id", handlers.DeleteInteraction)
+	group.POST("/models/*action", handlers.GenerateContent)
+	group.GET("/models", handlers.ListModels)
 }
 
 // registerPluginUIRoutes serves token-scoped plugin UI files without a user JWT.

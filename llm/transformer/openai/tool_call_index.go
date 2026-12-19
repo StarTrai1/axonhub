@@ -91,7 +91,11 @@ func (x *toolCallIndexer) applyToResponse(data []byte, resp *llm.Response) {
 
 		for j := range resp.Choices[i].Delta.ToolCalls {
 			toolCall := &resp.Choices[i].Delta.ToolCalls[j]
-			toolCall.Index = x.index(data, i, resp.Choices[i].Index, j, toolCall.Index, toolCall.ID, toolCall.Function.Name)
+			name := toolCall.Function.Name
+			if toolCall.ResponseCustomToolCall != nil {
+				name = toolCall.ResponseCustomToolCall.Name
+			}
+			toolCall.Index = x.index(data, i, resp.Choices[i].Index, j, toolCall.Index, toolCall.ID, name)
 		}
 	}
 }
@@ -104,7 +108,11 @@ func (x *toolCallIndexer) applyToChunk(data []byte, chunk *Response) {
 
 		for j := range chunk.Choices[i].Delta.ToolCalls {
 			toolCall := &chunk.Choices[i].Delta.ToolCalls[j]
-			toolCall.Index = x.index(data, i, chunk.Choices[i].Index, j, toolCall.Index, toolCall.ID, toolCall.Function.Name)
+			name := toolCall.Function.Name
+			if toolCall.Custom != nil {
+				name = toolCall.Custom.Name
+			}
+			toolCall.Index = x.index(data, i, chunk.Choices[i].Index, j, toolCall.Index, toolCall.ID, name)
 		}
 	}
 }

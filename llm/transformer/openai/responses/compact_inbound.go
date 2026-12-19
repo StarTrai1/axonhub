@@ -55,6 +55,9 @@ func (t *CompactInboundTransformer) TransformRequest(ctx context.Context, httpRe
 	if req.Model == "" {
 		return nil, fmt.Errorf("%w: model is required", transformer.ErrInvalidRequest)
 	}
+	if err := validatePreviousResponseID(httpReq.Body); err != nil {
+		return nil, err
+	}
 	rawInputItems := parseRawRequestFragments(httpReq.Body).InputItems
 
 	// Convert compact input to unified messages with flat function names.

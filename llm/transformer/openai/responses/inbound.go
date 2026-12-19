@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"unicode/utf8"
+	"unsafe"
 
 	"github.com/samber/lo"
 	"github.com/tidwall/gjson"
@@ -58,6 +59,9 @@ func (t *InboundTransformer) TransformRequest(ctx context.Context, httpReq *http
 	}
 	if !utf8.Valid(httpReq.Body) {
 		return nil, fmt.Errorf("%w: request body must be valid UTF-8", transformer.ErrInvalidRequest)
+	}
+	if err := validatePreviousResponseID(httpReq.Body); err != nil {
+		return nil, err
 	}
 	if t.webSocket {
 		body, err := AdaptRequestBody(httpReq.Body, t.APIFormat(), llm.APIFormatOpenAIResponse)
@@ -115,6 +119,27 @@ func (t *InboundTransformer) TransformRequest(ctx context.Context, httpReq *http
 	}
 	converted.APIFormat = t.APIFormat()
 	return converted, nil
+}
+
+// Ownership checks and raw-body forwarding must agree on one top-level ID.
+// Inspect it before decoding into maps, which collapse duplicate keys.
+func validatePreviousResponseID(body []byte) error {
+	const field = "previous_response_id"
+	var invalid, seen bool
+	// The read-only view and all results stay within this scan. Avoid copying
+	// large inline media just to validate a top-level key.
+	gjson.Parse(unsafe.String(unsafe.SliceData(body), len(body))).ForEach(func(key, value gjson.Result) bool {
+		if !strings.EqualFold(key.Str, field) {
+			return true
+		}
+		invalid = seen || key.Str != field || (value.Type != gjson.String && value.Type != gjson.Null)
+		seen = true
+		return !invalid
+	})
+	if invalid {
+		return fmt.Errorf("%w: previous_response_id must be a unique lowercase field containing a string or null", transformer.ErrInvalidRequest)
+	}
+	return nil
 }
 
 // TransformResponse transforms llm.Response to OpenAI Responses API HTTP response.
