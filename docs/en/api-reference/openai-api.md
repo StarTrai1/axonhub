@@ -52,6 +52,8 @@ responseText := completion.Choices[0].Message.Content
 fmt.Println(responseText)
 ```
 
+For [custom tools](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), use `type: "custom"` and put the declaration under `custom`. Set a grammar under `custom.format.grammar` and select a named tool with `{"type":"custom","custom":{"name":"edit"}}`. Chat and Responses routes that support these tools preserve the raw string in `custom.input`. Return the tool result in a `tool` message with the matching `tool_call_id`.
+
 ### OpenAI Realtime API
 
 Connect with a WebSocket Upgrade to `GET /v1/realtime?model={model}`. For speech-to-speech translation, use `GET /v1/realtime/translations?model=gpt-realtime-translate`. Channel setup, SDK Base URLs, event behavior, and billing are covered in the [Realtime API Reference](realtime.md).
@@ -66,6 +68,9 @@ transport envelope differs.
 **Endpoints:**
 - `POST /v1/responses` - Generate a response
 - WebSocket `/v1/responses` - Create a Responses stream over WebSocket
+- `POST /v1/responses/compact` - Compact the supplied context
+
+For these endpoints, send `previous_response_id` at most once, in lowercase, as a string or `null`. For standalone compaction, if AxonHub knows the completed response but cannot recover its history for the current project and API key, it returns `compaction_history_unavailable`. Resend the full input without the ID.
 
 **Capabilities:**
 - ✅ Basic response generation and streaming are supported

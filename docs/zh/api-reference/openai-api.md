@@ -52,6 +52,8 @@ responseText := completion.Choices[0].Message.Content
 fmt.Println(responseText)
 ```
 
+使用[自定义工具](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)时，将 `type` 设为 `"custom"`，在 `custom` 中声明工具。语法约束放在 `custom.format.grammar` 中，可用 `{"type":"custom","custom":{"name":"edit"}}` 指定工具。支持自定义工具的 Chat 和 Responses 路由会保留 `custom.input` 的原始字符串。返回工具结果时，请发送带有对应 `tool_call_id` 的 `tool` 消息。
+
 ### OpenAI Realtime API
 
 使用 WebSocket Upgrade 连接 `GET /v1/realtime?model={model}`。语音到语音翻译使用 `GET /v1/realtime/translations?model=gpt-realtime-translate`。渠道配置、SDK Base URL、事件行为和计费方式请参阅 [Realtime API 参考文档](realtime.md)。
@@ -65,6 +67,9 @@ Responses 协议，只是传输封装不同。
 **端点：**
 - `POST /v1/responses` - 生成响应
 - WebSocket `/v1/responses` - 通过 WebSocket 创建 Responses 流
+- `POST /v1/responses/compact` - 压缩提交的上下文
+
+以上端点的顶层字段 `previous_response_id` 最多出现一次，字段名必须小写，值为字符串或 `null`。独立压缩时，如果 AxonHub 有对应的已完成响应记录，但无法为当前项目和 API key 恢复其历史，会返回 `compaction_history_unavailable`。请去掉该 ID 并重新发送完整输入。
 
 **能力：**
 - ✅ 支持基本响应生成和流式响应

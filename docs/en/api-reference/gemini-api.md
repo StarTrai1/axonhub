@@ -6,6 +6,8 @@ AxonHub provides native support for the Gemini API, enabling access to Gemini's 
 
 GenerateContent requests also accept `system_instruction`, `inline_data`, and `mime_type` as aliases for `systemInstruction`, `inlineData`, and `mimeType`. When both spellings supply values, the camelCase value takes precedence. Gemini output continues to use the standard camelCase field names.
 
+For [Gemini Helium](https://docs.cloud.google.com/gemini/platform/models/gemini/helium), AxonHub sends a thinking level of `minimal`, `low`, `medium`, `high` or `xhigh`. A fixed token budget is mapped to a supported level. A dynamic budget of `-1` leaves the choice to the model.
+
 ## Key Benefits
 
 - **API Interoperability**: Use Gemini API to call OpenAI, Anthropic, and other supported models

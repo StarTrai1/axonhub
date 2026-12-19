@@ -33,6 +33,8 @@ AxonHub 原生支持 Gemini API，可访问 Gemini 强大的多模态功能。�
 
 GenerateContent 请求也接受 `system_instruction`、`inline_data` 和 `mime_type`，分别作为 `systemInstruction`、`inlineData` 和 `mimeType` 的兼容别名。两种写法都有值时，优先使用 camelCase 字段的值。Gemini 输出仍使用标准的 camelCase 字段名。
 
+对于 [Gemini Helium](https://docs.cloud.google.com/gemini/platform/models/gemini/helium)，AxonHub 支持 `minimal`、`low`、`medium`、`high` 和 `xhigh` 五个推理档位。固定 token 预算会转换为对应档位，动态预算 `-1` 交由模型自行决定。
+
 ## 核心优势
 
 - **API 互操作性**：使用 Gemini API 调用 OpenAI、Anthropic 和其他支持的模型

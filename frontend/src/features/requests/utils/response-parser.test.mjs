@@ -44,4 +44,4 @@ test('Chat and Responses display raw custom inputs from bodies and fragments', (
     assert.equal(result.toolCalls[0].id, 'call');
     assert.deepEqual(result.toolCalls[0].function, { name: 'edit', arguments: 'a\nb' });
   }
-}
+});

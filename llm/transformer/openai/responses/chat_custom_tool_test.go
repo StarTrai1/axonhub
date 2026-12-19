@@ -113,3 +113,36 @@ func TestChatCustomToolLateIdentity(t *testing.T) {
 		require.Equal(t, "ab", input)
 	}
 }
+
+func TestResponsesCustomStreamToChat(t *testing.T) {
+	events := []*httpclient.StreamEvent{
+		{Data: []byte(`{"type":"response.created","response":{"id":"resp_1","object":"response","model":"example","status":"in_progress","output":[]}}`)},
+		{Data: []byte(`{"type":"response.output_item.added","output_index":0,"item":{"type":"custom_tool_call","id":"ct_1","call_id":"call_1","name":"edit","input":""}}`)},
+		{Data: []byte(`{"type":"response.custom_tool_call_input.delta","output_index":0,"item_id":"ct_1","delta":"a\n"}`)},
+		{Data: []byte(`{"type":"response.custom_tool_call_input.done","output_index":0,"item_id":"ct_1","input":"a\n+b"}`)},
+		{Data: []byte(`{"type":"response.output_item.done","output_index":0,"item":{"type":"custom_tool_call","id":"ct_1","call_id":"call_1","name":"edit","input":"a\n+b","status":"completed"}}`)},
+		{Data: []byte(`{"type":"response.completed","response":{"id":"resp_1","object":"response","model":"example","status":"completed","output":[]}}`)},
+	}
+	out, err := NewOutboundTransformer("https://example.test/v1", "synthetic")
+	require.NoError(t, err)
+	unified, err := out.TransformStream(t.Context(), nil, streams.SliceStream(events))
+	require.NoError(t, err)
+	chat, err := openai.NewInboundTransformer().TransformStream(t.Context(), unified)
+	require.NoError(t, err)
+	frames, err := streams.All(chat)
+	require.NoError(t, err)
+	var id, name, input string
+	for _, frame := range frames {
+		call := gjson.GetBytes(frame.Data, "choices.0.delta.tool_calls.0")
+		if !call.Exists() {
+			continue
+		}
+		require.False(t, call.Get("function").Exists())
+		id += call.Get("id").Str
+		name += call.Get("custom.name").Str
+		input += call.Get("custom.input").Str
+	}
+	require.Equal(t, "call_1", id)
+	require.Equal(t, "edit", name)
+	require.Equal(t, "a\n+b", input)
+}
