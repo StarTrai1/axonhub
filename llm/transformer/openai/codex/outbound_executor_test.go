@@ -1276,16 +1276,20 @@ func legacyCodexUserAgent() string {
 
 func TestRelayUpgradeRejection(t *testing.T) {
 	for _, tc := range []struct {
-		name         string
-		status       int
-		stream       bool
-		continuation bool
-		official     bool
-		wantHTTP     bool
+		name     string
+		status   int
+		stream   bool
+		body     string
+		official bool
+		wantHTTP bool
 	}{
 		{name: "relay SSE", status: 426, stream: true, wantHTTP: true},
 		{name: "relay JSON", status: 426, wantHTTP: true},
-		{name: "socket continuation", status: 426, stream: true, continuation: true},
+		{name: "passthrough frame", status: 426, stream: true, wantHTTP: true, body: `{"type":"response.create","model":"gpt-6.2-sol","stream":true,"store":false,"input":"hello"}`},
+		{name: "native lane", status: 426, stream: true, wantHTTP: true, body: `{"type":"response.create","model":"gpt-6.2-sol","stream_id":"lane","generate":true,"input":"hello"}`},
+		{name: "socket continuation", status: 426, stream: true, body: `{"model":"gpt-6.2-sol","input":"hello","previous_response_id":"resp_prev"}`},
+		{name: "warmup", status: 426, stream: true, body: `{"type":"response.create","model":"gpt-6.2-sol","generate":false,"input":[]}`},
+		{name: "background", status: 426, body: `{"model":"gpt-6.2-sol","background":true,"input":"hello"}`},
 		{name: "official", status: 426, stream: true, official: true},
 		{name: "unauthorized", status: 401, stream: true},
 		{name: "rate limit", status: 429},
@@ -1308,8 +1312,12 @@ func TestRelayUpgradeRejection(t *testing.T) {
 				var body map[string]any
 				assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
 				assert.Equal(t, "gpt-6.2-sol", body["model"])
+				assert.Equal(t, "hello", body["input"])
 				assert.NotContains(t, body, "type")
+				assert.NotContains(t, body, "generate")
+				assert.NotContains(t, body, "stream_id")
 				if tc.stream {
+					assert.Equal(t, true, body["stream"])
 					w.Header().Set("Content-Type", "text/event-stream")
 					_, _ = w.Write([]byte("event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_ok\"}}\n\n"))
 					return
@@ -1335,9 +1343,12 @@ func TestRelayUpgradeRejection(t *testing.T) {
 				Auth:    &httpclient.AuthConfig{Type: httpclient.AuthTypeBearer, APIKey: "test-token"},
 				Body:    []byte(`{"model":"gpt-6.2-sol","input":"hello","stream":true}`),
 			}
-			if tc.continuation {
-				request.Body = []byte(`{"model":"gpt-6.2-sol","input":"hello","previous_response_id":"resp_prev"}`)
+			if tc.body != "" {
+				request.Body = []byte(tc.body)
 			}
+			request.APIFormat = llm.APIFormatOpenAIResponseWebSocket.String()
+			request.JSONBody = request.Body
+			original := string(request.Body)
 			ctx := t.Context()
 			if tc.stream {
 				var stream streams.Stream[*httpclient.StreamEvent]
@@ -1364,6 +1375,9 @@ func TestRelayUpgradeRejection(t *testing.T) {
 				require.Equal(t, tc.status, failure.StatusCode)
 				require.Zero(t, posts.Load())
 			}
+			require.Equal(t, original, string(request.Body))
+			require.Equal(t, original, string(request.JSONBody))
+			require.Equal(t, llm.APIFormatOpenAIResponseWebSocket.String(), request.APIFormat)
 			require.Contains(t, request.Headers.Get("OpenAI-Beta"), responses.WebSocketBetaHeaderValue)
 		})
 	}

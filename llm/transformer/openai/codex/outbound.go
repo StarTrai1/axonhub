@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/samber/lo"
 	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
 	"golang.org/x/net/http/httpguts"
 
 	"github.com/looplj/axonhub/llm"
@@ -701,8 +702,8 @@ func (e *codexExecutor) doStreamAndAggregate(ctx context.Context, request *httpc
 // decoded as SSE and aggregated into a completed JSON response.
 func (e *codexExecutor) doOnceAndDispatch(ctx context.Context, request *httpclient.Request) (*httpclient.Response, error) {
 	response, err := e.inner.Do(ctx, request)
-	if e.canFallbackToHTTP(ctx, request, err) {
-		request = responses.PrepareHTTPTransportRequest(request, true)
+	if fallback := e.fallbackHTTPRequest(ctx, request, err, false); fallback != nil {
+		request = fallback
 		response, err = e.httpExecutor.Do(ctx, request)
 	}
 	if err != nil {
@@ -785,25 +786,47 @@ func (e *codexExecutor) DoStream(ctx context.Context, request *httpclient.Reques
 	}
 	request = e.requestForTransport(request)
 	stream, err := e.executor(ctx).DoStream(ctx, request)
-	if e.canFallbackToHTTP(ctx, request, err) {
-		return responses.DoHTTPStream(ctx, e.httpExecutor, responses.PrepareHTTPTransportRequest(request, true))
+	if fallback := e.fallbackHTTPRequest(ctx, request, err, true); fallback != nil {
+		return responses.DoHTTPStream(ctx, e.httpExecutor, fallback)
 	}
 	return stream, err
 }
 
 // A compatible relay can reject the upgrade yet serve the same URL over HTTP.
 // Never replay a sent request or silently discard a socket-bound continuation.
-func (e *codexExecutor) canFallbackToHTTP(ctx context.Context, request *httpclient.Request, err error) bool {
+func (e *codexExecutor) fallbackHTTPRequest(ctx context.Context, request *httpclient.Request, err error, stream bool) *httpclient.Request {
 	if err == nil || ctx.Err() != nil || e.transformer == nil || e.transformer.isOfficialCodex() ||
 		e.transformer.transport != responses.TransportWebSocket || e.httpExecutor == nil ||
 		!responses.IsWebSocketUpgradeRejected(err) || request == nil || request.Method != http.MethodPost {
-		return false
+		return nil
 	}
-	if gjson.GetBytes(request.Body, "previous_response_id").Exists() {
-		return false
+	if gjson.GetBytes(request.Body, "previous_response_id").Exists() || gjson.GetBytes(request.Body, "background").Bool() {
+		return nil
 	}
 	u, parseErr := url.Parse(request.URL)
-	return parseErr == nil && (u.Scheme == "http" || u.Scheme == "https")
+	if parseErr != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+
+	// Passthrough already framed the body for WebSocket. Reverse that step
+	// before HTTP sanitization. In particular, never turn a warmup into a turn.
+	body, adaptErr := responses.AdaptRequestBody(request.Body, llm.APIFormatOpenAIResponseWebSocket, llm.APIFormatOpenAIResponse)
+	if adaptErr != nil {
+		return nil
+	}
+	if stream && !gjson.GetBytes(body, "stream").Bool() {
+		body, adaptErr = sjson.SetBytes(body, "stream", true)
+		if adaptErr != nil {
+			return nil
+		}
+	}
+	fallback := withResponsesContractBody(request, body)
+	fallback.APIFormat = llm.APIFormatOpenAIResponse.String()
+	fallback = responses.PrepareHTTPTransportRequest(fallback, true)
+	if len(fallback.JSONBody) > 0 {
+		fallback.JSONBody = fallback.Body
+	}
+	return fallback
 }
 
 func (e *codexExecutor) executor(_ context.Context) pipeline.Executor {
