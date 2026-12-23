@@ -1439,6 +1439,18 @@ func managedWebSocketHeaders() map[string]struct{} {
 	}
 }
 
+// Only the HTTP handshake can prove a 426 happened before response.create.
+// An error frame with the same status may arrive after generation has started.
+type webSocketUpgradeRejected struct{ cause *httpclient.Error }
+
+func (e *webSocketUpgradeRejected) Error() string { return e.cause.Error() }
+func (e *webSocketUpgradeRejected) Unwrap() error { return e.cause }
+
+func IsWebSocketUpgradeRejected(err error) bool {
+	var rejected *webSocketUpgradeRejected
+	return errors.As(err, &rejected)
+}
+
 func newWebSocketDialError(request *httpclient.Request, resp *http.Response, err error) error {
 	if resp == nil {
 		return fmt.Errorf("websocket dial failed: %w", err)
@@ -1450,7 +1462,7 @@ func newWebSocketDialError(request *httpclient.Request, resp *http.Response, err
 		return fmt.Errorf("websocket dial failed: %w", err)
 	}
 
-	return &httpclient.Error{
+	failure := &httpclient.Error{
 		Method:     request.Method,
 		URL:        request.URL,
 		StatusCode: resp.StatusCode,
@@ -1458,6 +1470,10 @@ func newWebSocketDialError(request *httpclient.Request, resp *http.Response, err
 		Body:       body,
 		Headers:    resp.Header,
 	}
+	if resp.StatusCode == http.StatusUpgradeRequired {
+		return &webSocketUpgradeRejected{cause: failure}
+	}
+	return failure
 }
 
 type webSocketStream struct {

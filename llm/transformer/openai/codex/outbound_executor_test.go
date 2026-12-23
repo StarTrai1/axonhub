@@ -1273,3 +1273,99 @@ func legacyCodexOriginator() string {
 func legacyCodexUserAgent() string {
 	return legacyCodexOriginator() + "/0.50.0 (macOS 14.0.0; arm64) Terminal"
 }
+
+func TestRelayUpgradeRejection(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		status       int
+		stream       bool
+		continuation bool
+		official     bool
+		wantHTTP     bool
+	}{
+		{name: "relay SSE", status: 426, stream: true, wantHTTP: true},
+		{name: "relay JSON", status: 426, wantHTTP: true},
+		{name: "socket continuation", status: 426, stream: true, continuation: true},
+		{name: "official", status: 426, stream: true, official: true},
+		{name: "unauthorized", status: 401, stream: true},
+		{name: "rate limit", status: 429},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var upgrades, posts atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/v1/responses", r.URL.Path)
+				assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
+				if r.Method == http.MethodGet {
+					upgrades.Add(1)
+					assert.Equal(t, "websocket", strings.ToLower(r.Header.Get("Upgrade")))
+					http.Error(w, "WebSocket upgrade required (Upgrade: websocket)", tc.status)
+					return
+				}
+				posts.Add(1)
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Empty(t, r.Header.Get("Upgrade"))
+				assert.Equal(t, "other_beta=v1", r.Header.Get("OpenAI-Beta"))
+				var body map[string]any
+				assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+				assert.Equal(t, "gpt-6.2-sol", body["model"])
+				assert.NotContains(t, body, "type")
+				if tc.stream {
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = w.Write([]byte("event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_ok\"}}\n\n"))
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"id":"resp_ok","status":"completed"}`))
+			}))
+			defer server.Close()
+
+			outbound, err := NewOutboundTransformer(Params{
+				BaseURL:       server.URL,
+				Transport:     responses.TransportWebSocket,
+				TokenProvider: staticTokenGetter{creds: &oauth.OAuthCredentials{AccessToken: "test-token"}},
+			})
+			require.NoError(t, err)
+			defer outbound.Stop()
+			outbound.official = tc.official
+			executor := outbound.CustomizeExecutor(httpclient.NewHttpClientWithClient(server.Client()))
+			request := &httpclient.Request{
+				Method:  http.MethodPost,
+				URL:     server.URL + "/v1/responses",
+				Headers: http.Header{"Openai-Beta": {responses.WebSocketBetaHeaderValue + ", other_beta=v1"}},
+				Auth:    &httpclient.AuthConfig{Type: httpclient.AuthTypeBearer, APIKey: "test-token"},
+				Body:    []byte(`{"model":"gpt-6.2-sol","input":"hello","stream":true}`),
+			}
+			if tc.continuation {
+				request.Body = []byte(`{"model":"gpt-6.2-sol","input":"hello","previous_response_id":"resp_prev"}`)
+			}
+			ctx := t.Context()
+			if tc.stream {
+				var stream streams.Stream[*httpclient.StreamEvent]
+				stream, err = executor.DoStream(ctx, request)
+				if err == nil {
+					defer stream.Close()
+					require.True(t, stream.Next())
+					require.Equal(t, "resp_ok", gjson.GetBytes(stream.Current().Data, "response.id").String())
+				}
+			} else {
+				var resp *httpclient.Response
+				resp, err = executor.Do(ctx, request)
+				if err == nil {
+					require.Equal(t, "resp_ok", gjson.GetBytes(resp.Body, "id").String())
+				}
+			}
+			require.EqualValues(t, 1, upgrades.Load())
+			if tc.wantHTTP {
+				require.NoError(t, err)
+				require.EqualValues(t, 1, posts.Load())
+			} else {
+				var failure *httpclient.Error
+				require.ErrorAs(t, err, &failure)
+				require.Equal(t, tc.status, failure.StatusCode)
+				require.Zero(t, posts.Load())
+			}
+			require.Contains(t, request.Headers.Get("OpenAI-Beta"), responses.WebSocketBetaHeaderValue)
+		})
+	}
+	require.False(t, responses.IsWebSocketUpgradeRejected(&httpclient.Error{StatusCode: 426}))
+}

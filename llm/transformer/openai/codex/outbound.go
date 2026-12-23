@@ -701,6 +701,10 @@ func (e *codexExecutor) doStreamAndAggregate(ctx context.Context, request *httpc
 // decoded as SSE and aggregated into a completed JSON response.
 func (e *codexExecutor) doOnceAndDispatch(ctx context.Context, request *httpclient.Request) (*httpclient.Response, error) {
 	response, err := e.inner.Do(ctx, request)
+	if e.canFallbackToHTTP(ctx, request, err) {
+		request = responses.PrepareHTTPTransportRequest(request, true)
+		response, err = e.httpExecutor.Do(ctx, request)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -779,7 +783,27 @@ func (e *codexExecutor) DoStream(ctx context.Context, request *httpclient.Reques
 	if e.transformer != nil && e.transformer.transport != responses.TransportWebSocket {
 		return responses.DoHTTPStream(ctx, e.executor(ctx), e.requestForTransport(request))
 	}
-	return e.executor(ctx).DoStream(ctx, e.requestForTransport(request))
+	request = e.requestForTransport(request)
+	stream, err := e.executor(ctx).DoStream(ctx, request)
+	if e.canFallbackToHTTP(ctx, request, err) {
+		return responses.DoHTTPStream(ctx, e.httpExecutor, responses.PrepareHTTPTransportRequest(request, true))
+	}
+	return stream, err
+}
+
+// A compatible relay can reject the upgrade yet serve the same URL over HTTP.
+// Never replay a sent request or silently discard a socket-bound continuation.
+func (e *codexExecutor) canFallbackToHTTP(ctx context.Context, request *httpclient.Request, err error) bool {
+	if err == nil || ctx.Err() != nil || e.transformer == nil || e.transformer.isOfficialCodex() ||
+		e.transformer.transport != responses.TransportWebSocket || e.httpExecutor == nil ||
+		!responses.IsWebSocketUpgradeRejected(err) || request == nil || request.Method != http.MethodPost {
+		return false
+	}
+	if gjson.GetBytes(request.Body, "previous_response_id").Exists() {
+		return false
+	}
+	u, parseErr := url.Parse(request.URL)
+	return parseErr == nil && (u.Scheme == "http" || u.Scheme == "https")
 }
 
 func (e *codexExecutor) executor(_ context.Context) pipeline.Executor {
