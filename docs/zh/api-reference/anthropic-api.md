@@ -4,6 +4,8 @@
 
 AxonHub 支持原生 Anthropic Messages API，适用于偏好 Anthropic 特定功能和响应格式的应用程序。您可以使用 Anthropic SDK 访问 Claude 模型，也可以访问 OpenAI、Gemini 和其他支持的模型。
 
+将 OpenAI 请求转换给 Claude Opus 5.6 和 Sonnet 5.6 时，网关把 `reasoning_effort: none` 映射为低强度自适应思考，并将固定思考预算转换为推理强度。反向转换时，自适应思考未指定强度则默认为中等。原生 Anthropic 请求保留原设置。
+
 ## 核心优势
 
 - **API 互操作性**：使用 Anthropic Messages API 调用 OpenAI、Gemini 和其他支持的模型

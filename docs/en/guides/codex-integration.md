@@ -142,6 +142,10 @@ Codex 0.172.0 uses `compaction_trigger` on `/codex/responses` for native V2 comp
 
 Compatibility CI runs the official Codex CLI 0.180.0 with `gpt-6.3-astra`, covering PAT authentication, standalone search, session resume, and the `final_answer` phase in `codex exec --json`. When forwarding Codex Desktop browser tab context to HTTP or Chat upstreams, the gateway labels its source with `external_browser_tabs`.
 
+For a new local task, `codex exec --effort low --verbosity high --reasoning-summary detailed --service-tier fast "Summarize the project"` selects Fast with an explicit effort and summary. Omit `--service-tier` on `exec resume`. Model support still applies. The gateway normalizes MIME entries such as `image/png` to `image` in the Codex model catalog and removes public prompt cache breakpoints only for the official Codex backend.
+
+For a Codex relay configured for WebSocket, a rejected HTTP 426 handshake can fall back once to HTTP at the same HTTP(S) endpoint. A request with `previous_response_id`, a frame already sent over the socket, or a failure after the handshake never triggers this fallback. If a relay only supports HTTP, select the HTTP transport to avoid the initial handshake.
+
 Codex CLI 0.179.0 reuses HTTP connections within a turn. AxonHub forwards `client_metadata.originator` on Responses requests. Connection reuse requires no gateway setting. Optional catalog fields `defer_skill_tools`, `short_skill_tool_descriptions`, and `defer_environment_context` follow the upstream model configuration.
 
 The bundled Codex catalog defaults to GPT-6.3 Astra. AxonHub passes through the upstream catalog for models visible to the current key. Options such as Ultra, Persistent, and the clock tool depend on the provider. When a Chat upstream omits the phase, text preceding a tool call is marked as `commentary` and text ending with `stop` as `final_answer`.

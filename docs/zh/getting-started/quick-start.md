@@ -6,6 +6,12 @@
 
 准备一个有效的 AI 提供商 API 密钥（例如 OpenAI 或 Anthropic）。
 
+## Desktop 与 Server 下载
+
+本分支的同一版本提供独立服务端 ZIP 和 Desktop 安装包。根据 CPU 架构选择 Windows 安装程序、macOS 磁盘映像，或 Linux 的 DEB、RPM、tar.gz。Desktop 使用 `desktop-checksums.txt` 校验，服务端使用 `checksums.txt` 校验。Desktop 需要从本仓库手动下载安装更新。
+
+Desktop 默认在 `127.0.0.1:18090` 启动内置服务，首次运行会创建独立配置和 SQLite 数据库。原有独立服务端的数据库和渠道仍保留在原处。要升级现有服务，请使用服务端 ZIP。避免两个进程同时连接同一个数据库。
+
 ## 第一步
 
 ### 1. 配置您的第一个渠道

@@ -659,6 +659,7 @@ func (item *Item) UnmarshalJSON(data []byte) error {
 		itemAlias
 		Arguments  json.RawMessage `json:"arguments"`
 		InputAudio json.RawMessage `json:"input_audio"`
+		ImageURL   json.RawMessage `json:"image_url"`
 		VideoURL   json.RawMessage `json:"video_url"`
 		Output     json.RawMessage `json:"output"`
 	}{}
@@ -688,6 +689,21 @@ func (item *Item) UnmarshalJSON(data []byte) error {
 		if err := json.Unmarshal(raw.Output, &item.Output); err != nil {
 			return err
 		}
+	}
+	if len(raw.ImageURL) > 0 && !bytes.Equal(raw.ImageURL, []byte("null")) {
+		var url string
+		if err := json.Unmarshal(raw.ImageURL, &url); err != nil {
+			// Some clients reuse the Chat image_url object inside input_image.
+			var image llm.ImageURL
+			if item.Type != "input_image" || json.Unmarshal(raw.ImageURL, &image) != nil || strings.TrimSpace(image.URL) == "" {
+				return errors.New("invalid image_url: expected a URL string or input_image URL object")
+			}
+			url = image.URL
+			if item.Detail == nil {
+				item.Detail = image.Detail
+			}
+		}
+		item.ImageURL = &url
 	}
 	if len(raw.VideoURL) > 0 && !bytes.Equal(raw.VideoURL, []byte("null")) {
 		var url string

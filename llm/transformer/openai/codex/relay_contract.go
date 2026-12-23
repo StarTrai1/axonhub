@@ -25,6 +25,11 @@ func (t *OutboundTransformer) normalizeResponsesContract(request *httpclient.Req
 	if request.RequestType == string(llm.RequestTypeAlphaSearch) {
 		return request
 	}
+	if t.isOfficialCodex() {
+		if cleaned := stripCodexBreakpoints(request.Body); !bytes.Equal(cleaned, request.Body) {
+			request = withResponsesContractBody(request, cleaned)
+		}
+	}
 	if request.RequestType == string(llm.RequestTypeCompact) || request.APIFormat == string(llm.APIFormatOpenAIResponseCompact) {
 		if t.isOfficialCodex() && shared.IsGPT63Astra(gjson.GetBytes(request.Body, "model").String()) {
 			return withResponsesContractBody(request, stripOfficialGPT62CacheOptions(request.Body))
@@ -79,6 +84,29 @@ func normalizeInlineAudio(body []byte) []byte {
 			updated, err := sjson.SetBytes(body, path+".audio_url", url)
 			if err == nil {
 				body, _ = sjson.DeleteBytes(updated, path+".input_audio")
+			}
+		}
+	}
+	return body
+}
+
+// Public Responses supports explicit cache boundaries. ChatGPT Codex only
+// accepts the cache key. Never edit a tool's schema, arguments or output.
+func stripCodexBreakpoints(body []byte) []byte {
+	if !bytes.Contains(body, []byte("prompt_cache_breakpoint")) {
+		return body
+	}
+	for i, item := range gjson.GetBytes(body, "input").Array() {
+		prefix := "input." + strconv.Itoa(i)
+		if item.Get("prompt_cache_breakpoint").Exists() {
+			body, _ = sjson.DeleteBytes(body, prefix+".prompt_cache_breakpoint")
+		}
+		if kind := item.Get("type").String(); kind != "" && kind != "message" {
+			continue
+		}
+		for j, part := range item.Get("content").Array() {
+			if part.Get("prompt_cache_breakpoint").Exists() {
+				body, _ = sjson.DeleteBytes(body, prefix+".content."+strconv.Itoa(j)+".prompt_cache_breakpoint")
 			}
 		}
 	}

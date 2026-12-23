@@ -17,6 +17,10 @@ func claudeModelMatches(model, name string) bool {
 		strings.HasPrefix(model, name+"-20") || strings.HasPrefix(model, name+"@20")
 }
 
+func isClaude56(model string) bool {
+	return claudeModelMatches(model, "claude-opus-5-6") || claudeModelMatches(model, "claude-sonnet-5-6")
+}
+
 // These rules apply only to translated OpenAI requests. Native Anthropic
 // parameters and third-party Anthropic-compatible providers keep their contract.
 // https://platform.claude.com/docs/en/build-with-claude/effort
@@ -31,7 +35,7 @@ func normalizeConvertedClaudeThinking(src *llm.Request, dst *MessageRequest, con
 	}
 
 	is := func(name string) bool { return claudeModelMatches(src.Model, name) }
-	alwaysThinking := is("claude-opus-5-5") || is("claude-fable-5") || is("claude-fable-5-1") || is("claude-fable-5-2") ||
+	alwaysThinking := isClaude56(src.Model) || is("claude-opus-5-5") || is("claude-fable-5") || is("claude-fable-5-1") || is("claude-fable-5-2") ||
 		is("claude-mythos-5") || is("claude-mythos-5-1") || is("claude-mythos-5-2") || is("claude-mythos-preview")
 	extendedOnly := is("claude-opus-4-5") || is("claude-sonnet-4-5") || is("claude-haiku-4-5")
 	adaptiveOnly := (alwaysThinking && !is("claude-mythos-preview")) || is("claude-opus-5") || is("claude-opus-4-8") ||

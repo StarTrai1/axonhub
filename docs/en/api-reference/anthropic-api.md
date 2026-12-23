@@ -4,6 +4,8 @@
 
 AxonHub supports the native Anthropic Messages API for applications that prefer Anthropic's specific features and response format. You can use the Anthropic SDK to access not only Claude models but also OpenAI, Gemini, and other supported models.
 
+For converted OpenAI requests to Claude Opus 5.6 and Sonnet 5.6, `reasoning_effort: none` maps to adaptive thinking with low effort. A fixed thinking budget becomes an effort level. In the reverse direction, adaptive thinking without an explicit effort defaults to medium. Native Anthropic requests retain their settings.
+
 ## Key Benefits
 
 - **API Interoperability**: Use Anthropic Messages API to call OpenAI, Gemini, and other supported models

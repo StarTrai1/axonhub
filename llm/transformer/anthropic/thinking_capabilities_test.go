@@ -25,6 +25,10 @@ func TestConvertedClaudeThinkingCapabilities(t *testing.T) {
 		{"claude-fable-5-2", "none", "adaptive", "low"},
 		{"claude-mythos-5-2", "none", "adaptive", "low"},
 		{"us.anthropic.claude-fable-5-2-20261110", "high", "adaptive", "high"},
+		{"claude-opus-5-6", "none", "adaptive", "low"},
+		{"claude-sonnet-5-6", "none", "adaptive", "low"},
+		{"anthropic/claude-sonnet-5-6", "xhigh", "adaptive", "xhigh"},
+		{"global.anthropic.claude-opus-5-6", "max", "adaptive", "max"},
 		{"claude-opus-5-5", "none", "adaptive", "low"},
 		{"claude-sonnet-5-5", "none", "between_tools", "low"},
 		{"claude-haiku-5-5", "max", "adaptive", "max"},
@@ -67,7 +71,7 @@ func TestConvertedClaudeThinkingKeepsNativeAndUnknownContracts(t *testing.T) {
 
 	src.TransformerMetadata = nil
 	src.APIFormat = llm.APIFormatOpenAIChatCompletion
-	src.Model = "claude-opus-5-6"
+	src.Model = "claude-opus-5-7"
 	dst = convertToAnthropicRequestWithConfig(src, &Config{Type: PlatformDirect})
 	require.Equal(t, "max", dst.OutputConfig.Effort)
 	require.NotNil(t, dst.Temperature)
@@ -87,7 +91,7 @@ func TestConvertedClaudeBudgetAndSourceDefaults(t *testing.T) {
 	require.Zero(t, dst.Thinking.BudgetTokens)
 	require.Equal(t, "xhigh", dst.OutputConfig.Effort)
 	require.Equal(t, int64(40000), *src.ReasoningBudget)
-	for _, model := range []string{"claude-haiku-5-5", "claude-haiku-5-5-20261001", "claude-opus-5-5"} {
+	for _, model := range []string{"claude-haiku-5-5", "claude-haiku-5-5-20261001", "claude-opus-5-5", "claude-opus-5-6", "claude-sonnet-5-6"} {
 		require.Equal(t, "medium", defaultAnthropicReasoningEffort(model))
 	}
 	require.Equal(t, "high", defaultAnthropicReasoningEffort("claude-haiku-5-6"))

@@ -2046,6 +2046,11 @@ func TestPersistentOutboundTransformer_CanRetry_ChannelRetryableStatusCodes(t *t
 
 	require.True(t, outbound.CanRetry(&httpclient.Error{StatusCode: http.StatusBadRequest}))
 	require.True(t, outbound.CanRetry(&httpclient.Error{StatusCode: http.StatusForbidden}))
+	declined := &httpclient.Error{StatusCode: http.StatusForbidden, Headers: http.Header{"X-Should-Retry": {" FALSE "}}}
+	require.False(t, outbound.CanRetry(fmt.Errorf("relay: %w", declined)))
+	declined.Headers.Add("X-Should-Retry", "true")
+	require.True(t, outbound.CanRetry(declined))
+	require.False(t, outbound.CanRetry(&httpclient.Error{StatusCode: http.StatusUnauthorized, Headers: http.Header{"X-Should-Retry": {"true"}}}))
 	require.False(t, outbound.CanRetry(&httpclient.Error{StatusCode: http.StatusUnauthorized}))
 }
 

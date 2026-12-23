@@ -48,7 +48,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/models"):
 			catalogs.Add(1)
-			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"default_reasoning_level":"low","supported_reasoning_levels":[{"effort":"low","description":"Low"},{"effort":"ultra","description":"Ultra"},{"effort":"persistent","description":"Persistent"}],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":["clock"],"additional_speed_tiers":["fast"],"input_modalities":["text","image","audio"],"service_tiers":[{"id":"priority","name":"Fast","description":"Fast mode"}],"tool_mode":"direct","defer_skill_tools":true,"short_skill_tool_descriptions":false,"defer_environment_context":false,"model_messages":{"persistent_turn_budget":{"instructions":"Gateway turn budget fixture.","deadline_template":"Finish by {{ deadline }}.","budget_seconds":1800,"refresh_interval_seconds":900}}}]}`, model, "AxonHub catalog "+model)
+			_, _ = fmt.Fprintf(w, `{"models":[{"slug":%q,"display_name":%q,"default_reasoning_level":"low","supported_reasoning_levels":[{"effort":"low","description":"Low"},{"effort":"ultra","description":"Ultra"},{"effort":"persistent","description":"Persistent"}],"shell_type":"disabled","visibility":"list","supported_in_api":true,"priority":0,"base_instructions":"Use the provided tools.","support_verbosity":true,"supports_reasoning_summaries":true,"truncation_policy":{"mode":"tokens","limit":12000},"experimental_supported_tools":["clock"],"additional_speed_tiers":["fast"],"input_modalities":["text","image","audio"],"service_tiers":[{"id":"priority","name":"Fast","description":"Fast mode"}],"tool_mode":"direct","defer_skill_tools":true,"short_skill_tool_descriptions":false,"defer_environment_context":false,"model_messages":{"persistent_turn_budget":{"instructions":"Gateway turn budget fixture.","deadline_template":"Finish by {{ deadline }}.","budget_seconds":1800,"refresh_interval_seconds":900}}}]}`, model, "AxonHub catalog "+model)
 		case strings.HasSuffix(r.URL.Path, "/alpha/search"):
 			searches.Add(1)
 			body, err := io.ReadAll(r.Body)
@@ -66,6 +66,10 @@ func TestCodexCLICompatibility(t *testing.T) {
 			var item map[string]any
 			switch n {
 			case 1:
+				assert.Equal(t, "low", gjson.GetBytes(body, "reasoning.effort").String())
+				assert.Equal(t, "detailed", gjson.GetBytes(body, "reasoning.summary").String())
+				assert.Equal(t, "high", gjson.GetBytes(body, "text.verbosity").String())
+				assert.Equal(t, "priority", gjson.GetBytes(body, "service_tier").String())
 				item = map[string]any{"id": "fc_gateway", "type": "function_call", "status": "completed", "call_id": "call_gateway", "namespace": "web", "name": "run", "arguments": `{"search_query":[{"q":"gateway-fixture"}]}`}
 			case 2, 3, 4, 5:
 				if n == 2 {
@@ -189,7 +193,7 @@ func TestCodexCLICompatibility(t *testing.T) {
 	require.Contains(t, catalog, "AxonHub catalog "+model)
 	require.Contains(t, catalog, "Gateway turn budget fixture.")
 	require.Positive(t, catalogs.Load())
-	first := run("exec", "--skip-git-repo-check", "--json", "search-gateway-fixture")
+	first := run("exec", "--effort", "low", "--verbosity", "high", "--reasoning-summary", "detailed", "--service-tier", "fast", "--skip-git-repo-check", "--json", "search-gateway-fixture")
 	var answer gjson.Result
 	for line := range strings.SplitSeq(first, "\n") {
 		event := gjson.Parse(line)

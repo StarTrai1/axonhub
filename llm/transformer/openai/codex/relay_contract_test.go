@@ -96,3 +96,19 @@ func TestOfficialCodexRejectsChatVideoURL(t *testing.T) {
 	_, err := (&OutboundTransformer{official: true}).TransformRequest(t.Context(), request)
 	require.ErrorIs(t, err, transformer.ErrUnsupportedConversion)
 }
+
+func TestCodexExplicitCacheBreakpoints(t *testing.T) {
+	const original = `{"model":"gpt-6.3-astra","prompt_cache_key":"key","input":[{"role":"user","content":[{"type":"input_text","text":"keep","prompt_cache_breakpoint":{"mode":"explicit"}}]},{"type":"input_image","file_id":"file_1","prompt_cache_breakpoint":{}},{"type":"function_call_output","output":{"prompt_cache_breakpoint":"untouched"}}]}`
+	for _, kind := range []string{"", string(llm.RequestTypeCompact)} {
+		request := &httpclient.Request{Body: []byte(original), JSONBody: []byte(original), RequestType: kind}
+		wire := (&OutboundTransformer{official: true}).normalizeResponsesContract(request)
+		require.Equal(t, wire.Body, wire.JSONBody)
+		require.False(t, gjson.GetBytes(wire.Body, "input.0.content.0.prompt_cache_breakpoint").Exists())
+		require.False(t, gjson.GetBytes(wire.Body, "input.1.prompt_cache_breakpoint").Exists())
+		require.Equal(t, "untouched", gjson.GetBytes(wire.Body, "input.2.output.prompt_cache_breakpoint").String())
+		require.Equal(t, "key", gjson.GetBytes(wire.Body, "prompt_cache_key").String())
+		require.Equal(t, original, string(request.Body))
+		relay := (&OutboundTransformer{}).normalizeResponsesContract(request)
+		require.True(t, gjson.GetBytes(relay.Body, "input.0.content.0.prompt_cache_breakpoint").Exists())
+	}
+}

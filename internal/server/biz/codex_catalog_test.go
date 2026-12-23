@@ -147,3 +147,11 @@ func TestCodex1774CatalogPreservesAstraCapabilities(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `{"models":[`+astra+`]}`, string(filtered))
 }
+
+func TestCodexCatalogMIMEModalities(t *testing.T) {
+	catalog, err := ParseCodexCatalog([]byte(`{"models":[{"slug":"A","input_modalities":["text/plain","image/png","image","image/jpeg","AUDIO/wav","video/mp4","custom"],"nested":{"v":2}},{"slug":"hidden"}]}`))
+	require.NoError(t, err)
+	raw, err := catalog.Intersect([]string{"A"})
+	require.NoError(t, err)
+	require.JSONEq(t, `{"models":[{"slug":"A","input_modalities":["text","image","audio","video","custom"],"nested":{"v":2}}]}`, string(raw))
+}

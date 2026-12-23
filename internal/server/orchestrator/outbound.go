@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -1194,6 +1195,14 @@ func (p *PersistentOutboundTransformer) NextAlternativeChannel(ctx context.Conte
 // It implements the pipeline.ChannelRetryable interface, it just check the error is retryable, the
 // pipeline will ensure the maxSameChannelRetries is not exceeded.
 func (p *PersistentOutboundTransformer) CanRetry(err error) bool {
+	// Provider retry advice applies to this candidate only. Other channels
+	// still follow the normal failover policy. Never expand the retry budget.
+	if upstream, ok := errors.AsType[*httpclient.Error](err); ok && upstream != nil {
+		values := upstream.Headers.Values("X-Should-Retry")
+		if len(values) == 1 && strings.EqualFold(strings.TrimSpace(values[0]), "false") {
+			return false
+		}
+	}
 	// Local admission failures cannot be repaired by retrying upstream.
 	if isLocalAdmissionError(err) {
 		return false

@@ -587,3 +587,18 @@ func TestResponseUnmarshalJSON_FullResponseWithAnnotations(t *testing.T) {
 	require.Equal(t, int64(7), resp.Usage.OutputTokens)
 	require.Equal(t, int64(10), resp.Usage.TotalTokens)
 }
+
+func TestInputImageObjectURL(t *testing.T) {
+	var item Item
+	require.NoError(t, json.Unmarshal([]byte(`{"type":"input_image","image_url":{"url":"https://example.org/pic","detail":"high"}}`), &item))
+	require.Equal(t, "https://example.org/pic", *item.ImageURL)
+	require.Equal(t, "high", *item.Detail)
+	encoded, err := json.Marshal(item)
+	require.NoError(t, err)
+	require.JSONEq(t, `{"type":"input_image","image_url":"https://example.org/pic","detail":"high"}`, string(encoded))
+	require.NoError(t, json.Unmarshal([]byte(`{"type":"input_image","detail":"low","image_url":{"url":"data:image/png;base64,YQ==","detail":"high"}}`), &item))
+	require.Equal(t, "low", *item.Detail)
+	for _, raw := range []string{`{"type":"input_image","image_url":{}}`, `{"type":"input_image","image_url":7}`, `{"type":"input_image","image_url":{"url":42}}`} {
+		require.Error(t, json.Unmarshal([]byte(raw), &item))
+	}
+}

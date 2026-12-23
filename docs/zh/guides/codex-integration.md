@@ -144,6 +144,10 @@ Codex 0.172.0 的原生 V2 压缩通过 `/codex/responses` 发送 `compaction_tr
 
 兼容性 CI 使用官方 Codex CLI 0.180.0，以 `gpt-6.3-astra` 运行，覆盖 PAT 认证、独立搜索、会话续接，以及 `codex exec --json` 的 `final_answer` 消息阶段。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
 
+新建本地任务时，可用 `codex exec --effort low --verbosity high --reasoning-summary detailed --service-tier fast "概括项目"` 指定推理强度、回答详略、推理摘要和 Fast 档位。`exec resume` 需省略 `--service-tier`。具体可用选项取决于模型。网关会把 Codex 模型目录中的 `image/png` 等 MIME 类型归并为 `image` 等输入类型，仅对 Codex 官方后端移除公开 API 的显式缓存断点。
+
+若 Codex 中转渠道配置了 WebSocket，HTTP(S) 端点在握手时返回 426，网关可向同一端点回退一次 HTTP。带 `previous_response_id` 的续接请求、已写入 WebSocket 的请求及握手后发生的错误都不会触发此回退。如果中转服务只支持 HTTP，可直接选择 HTTP 传输，省去握手。
+
 Codex CLI 0.179.0 会在同一回合内复用 HTTP 连接，无需在网关额外配置。AxonHub 会透传 Responses 请求中的 `client_metadata.originator`。模型目录中的 `defer_skill_tools`、`short_skill_tool_descriptions` 和 `defer_environment_context` 可选字段沿用上游模型配置。
 
 Codex 内置目录默认使用 GPT-6.3 Astra。AxonHub 按当前密钥可见的模型转发上游目录。Ultra、Persistent 和时钟工具是否可用由提供商决定。Chat 上游未指定消息阶段时，网关会将工具调用前的文字标为 `commentary`，将以 `stop` 结束的文字标为 `final_answer`。

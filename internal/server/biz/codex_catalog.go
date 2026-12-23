@@ -11,6 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/tidwall/gjson"
+	"github.com/tidwall/sjson"
+
 	"github.com/looplj/axonhub/internal/authz"
 	"github.com/looplj/axonhub/internal/ent"
 	"github.com/looplj/axonhub/internal/ent/channel"
@@ -53,8 +56,42 @@ func ParseCodexCatalog(body []byte) (*CodexCatalog, error) {
 			return nil, invalid
 		}
 		slugs[i] = model.Slug
+		models[i] = normalizeCodexInputModalities(raw)
 	}
 	return &CodexCatalog{fields: fields, models: models, slugs: slugs}, nil
+}
+
+// Some compatible catalogs list individual MIME types. Codex expects
+// modality names. Keep unknown extensions and the provider's ordering.
+func normalizeCodexInputModalities(raw json.RawMessage) json.RawMessage {
+	list := gjson.GetBytes(raw, "input_modalities")
+	if !list.IsArray() {
+		return raw
+	}
+	seen := make(map[string]bool)
+	var names []string
+	changed := false
+	for _, value := range list.Array() {
+		if value.Type != gjson.String {
+			return raw
+		}
+		name := value.String()
+		kind, subtype, mime := strings.Cut(strings.ToLower(strings.TrimSpace(name)), "/")
+		if mime && subtype != "" && (kind == "text" || kind == "image" || kind == "audio" || kind == "video") {
+			name = kind
+			changed = true
+		}
+		if !seen[name] {
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	if changed {
+		if updated, err := sjson.SetBytes(raw, "input_modalities", names); err == nil {
+			return updated
+		}
+	}
+	return raw
 }
 
 func (c *CodexCatalog) Count() int { return len(c.models) }
