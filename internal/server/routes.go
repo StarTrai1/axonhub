@@ -113,6 +113,7 @@ func SetupRoutes(server *Server, handlers Handlers, client *ent.Client, services
 		// User Login - DO NOT AUTH
 		unSecureAdminGroup.POST("/auth/signin", handlers.Auth.SignIn)
 		unSecureAdminGroup.POST("/auth/refresh", handlers.Auth.Refresh)
+		registerDesktopLoginRoute(unSecureAdminGroup)
 		// The UI token is the credential and only GET/HEAD resources are routed.
 		// Other methods fall through to the default 404 handler. OPTIONS is not
 		// registered here: a root-level OPTIONS("*any") catch-all exists when

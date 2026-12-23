@@ -1,0 +1,88 @@
+name: Package Desktop
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  pull_request:
+    branches: [dev]
+    paths:
+      - cmd/axonhub-desktop/**
+      - .github/workflows/desktop-release.yml
+      - .github/workflows/release.yml
+      - Makefile
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    name: Desktop ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest, target: darwin }
+          - { name: Windows, os: ubuntu-latest, target: windows }
+          - { name: Linux, os: ubuntu-latest, target: linux }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        if: inputs.tag
+        with:
+          name: embedded-frontend
+          path: internal/server/static/dist
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: cmd/axonhub-desktop/go.mod
+          cache-dependency-path: cmd/axonhub-desktop/go.sum
+      - name: Install NSIS
+        if: matrix.target == 'windows'
+        run: sudo apt-get update && sudo apt-get install -y nsis
+      - name: Test desktop module
+        if: matrix.target == 'linux'
+        working-directory: cmd/axonhub-desktop
+        run: go test ./...
+      - name: Package and check installers
+        env:
+          TAG: ${{ inputs.tag || 'v1.0.0-unstable.20000101.abcdef12' }}
+          TARGET: ${{ matrix.target }}
+          SKIP_FRONTEND_BUILD: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            # Packaging smoke test only. Release runs require the real frontend.
+            mkdir -p internal/server/static/dist
+            echo '<title>Desktop CI</title>' > internal/server/static/dist/index.html
+          fi
+          printf '%s\n' "$TAG" > internal/build/VERSION
+          make build-desktop MYGO_FLAGS="-platform $TARGET/amd64,$TARGET/arm64"
+          mkdir installers
+          for arch in amd64 arm64; do
+            dir="build/$TARGET-$arch"
+            case "$TARGET" in
+              windows) cp "$dir"/axonhub-desktop-setup-*.exe installers/ ;;
+              darwin) cp "$dir"/*.dmg installers/ ;;
+              linux) cp "$dir"/*.deb "$dir"/*.rpm "$dir"/*.tar.gz installers/ ;;
+            esac
+          done
+          ls -lh installers/
+      - uses: actions/upload-artifact@v6
+        if: inputs.tag
+        with:
+          name: desktop-${{ matrix.target }}
+          path: installers/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2

@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: write
   packages: write
 
@@ -38,6 +39,16 @@ jobs:
       - name: Build frontend
         run: make build-frontend
 
+      - name: Share embedded frontend with Desktop
+        uses: actions/upload-artifact@v6
+        with:
+          name: embedded-frontend
+          path: internal/server/static/dist/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+          overwrite: true
+
       - name: Set up Go
         uses: actions/setup-go@v7.1.0
         with:
@@ -58,3 +69,37 @@ jobs:
           SKIP_FRONTEND_BUILD: "1"
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
+
+  desktop:
+    needs: goreleaser
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/desktop-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  attach-desktop:
+    needs: desktop
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: installers
+      - name: Attach Desktop to the server draft
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          test "$(find . -type f | wc -l)" -eq 10
+          sha256sum * > desktop-checksums.txt
+          test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ./*

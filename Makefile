@@ -1,4 +1,4 @@
-.PHONY: generate build backend frontend cleanup-db \
+.PHONY: generate build backend frontend build-desktop cleanup-db \
 	test-backend-all \
 	e2e-test e2e-backend-start e2e-backend-stop e2e-backend-status e2e-backend-restart e2e-backend-clean \
 	migration-test migration-test-all migration-test-all-dbs \
@@ -30,6 +30,12 @@ build-frontend:
 	@echo "Packing frontend dist for the server..."
 	node scripts/pack-frontend.mjs
 	@echo "Frontend build completed!"
+
+# Desktop embeds the same prepacked frontend as the server.
+build-desktop:
+	@if [ "$(SKIP_FRONTEND_BUILD)" != 1 ]; then $(MAKE) build-frontend; fi
+	@test -f internal/server/static/dist/index.html || test -f internal/server/static/dist/index.html.gz
+	cd cmd/axonhub-desktop && go tool mygo build -skip-build-command $(MYGO_FLAGS)
 
 # Build both frontend and backend
 build: build-frontend build-backend
