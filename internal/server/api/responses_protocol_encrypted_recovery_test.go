@@ -34,6 +34,12 @@ func TestResponsesProtocolUnclassifiedEncryptionContinuation(t *testing.T) {
 	testResponsesProtocolEncryptionContinuation(t, "The encrypted content gAAA...vlah could not be verified. Reason: Encrypted content could not be decrypted or parsed. [trace_id=synthetic-trace code=30000]", "invalid_request_unclassified", "", false, "gpt-6.2-astra", "gpt-6.2-sol")
 }
 
+func TestResponsesProtocolUnclassifiedEncryptionNamedItems(t *testing.T) {
+	const prefix = "OpenAI Responses bad request: The encrypted content for item "
+	const suffix = " could not be verified. Reason: Encrypted content could not be decrypted or parsed. [trace_id=synthetic-trace code=30000]"
+	testResponsesProtocolEncryptionContinuation(t, prefix+"cmp_iceberg"+suffix, "invalid_request_unclassified", prefix+"rs_old"+suffix, false, "gpt-6.3-astra")
+}
+
 func TestResponsesProtocolRequestIDTraceEncryptionContinuation(t *testing.T) {
 	testResponsesProtocolEncryptionContinuation(t, "The encrypted content gAAA...uA== could not be verified. Reason: Encrypted content could not be decrypted or parsed. (request id: synthetic_122298) [trace_id=synthetic-trace code=30000]", "invalid_request_unclassified", "", false, "gpt-6.2-astra")
 }

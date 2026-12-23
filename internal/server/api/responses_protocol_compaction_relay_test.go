@@ -153,6 +153,10 @@ func TestResponsesProtocolCompactionRelayHubRejection(t *testing.T) {
 	testResponsesProtocolCompactionRelayRejection(t, `{"type":"error","error":{"type":"invalid_request_error","message":"OpenAI Responses bad request: The encrypted content for item cmp_indexed could not be verified. Reason: Encrypted content could not be decrypted or parsed. [hub-] [trace_id=synthetic-trace]"}}`)
 }
 
+func TestResponsesProtocolCompactionRelayTraceRejection(t *testing.T) {
+	testResponsesProtocolCompactionRelayRejection(t, `{"type":"error","status":400,"error":{"type":"invalid_request_error","code":"invalid_request_unclassified","message":"OpenAI Responses bad request: The encrypted content for item cmp_indexed could not be verified. Reason: Encrypted content could not be decrypted or parsed. [trace_id=synthetic-trace code=30000]"}}`)
+}
+
 func testResponsesProtocolCompactionRelayRejection(t *testing.T, failure string) {
 	for _, downstream := range []string{"http", "ws"} {
 		t.Run(downstream, func(t *testing.T) {

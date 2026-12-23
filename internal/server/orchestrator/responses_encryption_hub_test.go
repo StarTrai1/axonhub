@@ -26,6 +26,18 @@ func hubEncryptedItemError(id string) *httpclient.Error {
 }
 
 func TestResponsesHubEncryptedHistoryRecovery(t *testing.T) {
+	testResponsesNamedHistoryRecovery(t, hubEncryptedItemError)
+}
+
+func TestResponsesUnclassifiedEncryptionNamedHistoryRecovery(t *testing.T) {
+	testResponsesNamedHistoryRecovery(t, func(id string) *httpclient.Error {
+		message := "OpenAI Responses bad request: The encrypted content for item " + id + " could not be verified. Reason: Encrypted content could not be decrypted or parsed. [trace_id=synthetic-trace code=30000]"
+		return &httpclient.Error{StatusCode: http.StatusBadRequest, Body: []byte(fmt.Sprintf(`{"error":{"type":"invalid_request_error","code":"invalid_request_unclassified","message":%q}}`, message))}
+	})
+}
+
+func testResponsesNamedHistoryRecovery(t *testing.T, rejection func(string) *httpclient.Error) {
+	t.Helper()
 	for _, format := range []llm.APIFormat{llm.APIFormatOpenAIResponse, llm.APIFormatOpenAIResponseWebSocket} {
 		for _, raw := range []bool{false, true} {
 			for _, inBand := range []bool{false, true} {
@@ -41,7 +53,7 @@ func TestResponsesHubEncryptedHistoryRecovery(t *testing.T) {
 						ref, _, _, err := parseRemoteCompactionRequest(req.Body)
 						require.NoError(t, err)
 						adapter.summaries.SetDefault(remoteCompactionOwnerCacheKey(&PersistenceState{APIKey: owner}, remoteCompactionCacheKey(ref)), "authenticated hub source summary")
-						failures := []error{hubEncryptedItemError("cmp_native"), hubEncryptedItemError("rs_visible")}
+						failures := []error{rejection("cmp_native"), rejection("rs_visible")}
 						if first == "rs_visible" {
 							failures[0], failures[1] = failures[1], failures[0]
 						}
@@ -87,11 +99,22 @@ func TestResponsesHubEncryptionStillRequiresExactRejection(t *testing.T) {
 	ref, _, _, err := parseRemoteCompactionRequest(body)
 	require.NoError(t, err)
 	for _, id := range []string{"cmp_native", "rs_visible"} {
+		trace := strings.Replace(hubEncryptedItemMessage(id), "[hub-] [trace_id=synthetic-trace]", "[trace_id=synthetic-trace code=30000]", 1)
 		for _, tc := range []struct {
 			name, message, code, param string
 			want                       bool
 		}{
 			{name: "exact hub", message: hubEncryptedItemMessage(id), want: true},
+			{name: "unclassified trace", code: "invalid_request_unclassified", message: trace, want: true},
+			{name: "hub and trace code", message: strings.Replace(trace, "[trace_id=", "[hub-] [trace_id=", 1), param: "input", want: true},
+			{name: "unexpected trace code", message: strings.Replace(trace, "30000", "30013", 1)},
+			{name: "duplicate trace code", message: strings.Replace(trace, "30000", "30000 code=30000", 1)},
+			{name: "missing trace ID", message: strings.Replace(trace, "trace_id=synthetic-trace ", "", 1)},
+			{name: "empty trace ID", message: strings.Replace(trace, "synthetic-trace", "", 1)},
+			{name: "appended text", message: trace + " more"},
+			{name: "trace for other item", message: strings.Replace(trace, id, id+"_other", 1)},
+			{name: "trace with wrong index", message: trace, param: "input[0].encrypted_content"},
+			{name: "trace with wrong error", message: trace, code: "permission_denied"},
 			{name: "unknown wrapper", message: strings.ReplaceAll(hubEncryptedItemMessage(id), "[hub-]", "[hub-other]")},
 			{name: "duplicate wrapper", message: strings.ReplaceAll(hubEncryptedItemMessage(id), "[hub-]", "[hub-] [hub-]")},
 			{name: "extra prose", message: hubEncryptedItemMessage(id) + " try anything"},
