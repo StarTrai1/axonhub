@@ -142,7 +142,7 @@ Codex 0.172.0 的原生 V2 压缩通过 `/codex/responses` 发送 `compaction_tr
 
 自定义网关的 HTTPS 基址以 `/codex` 结尾时，客户端可自动发现当前 API 密钥可见的模型。网关分别转发响应字段与流事件字段排除请求头，并保留缓存搜索和索引搜索设置。
 
-兼容性 CI 使用官方 Codex CLI 0.179.0，以 `gpt-6.3-astra` 运行，覆盖 PAT 认证、独立搜索、会话续接，以及 `codex exec --json` 的 `final_answer` 消息阶段。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
+兼容性 CI 使用官方 Codex CLI 0.180.0，以 `gpt-6.3-astra` 运行，覆盖 PAT 认证、独立搜索、会话续接，以及 `codex exec --json` 的 `final_answer` 消息阶段。Codex Desktop 附带的浏览器标签页上下文，在转到 HTTP 或 Chat 上游时会保留 `external_browser_tabs` 来源标记。
 
 Codex CLI 0.179.0 会在同一回合内复用 HTTP 连接，无需在网关额外配置。AxonHub 会透传 Responses 请求中的 `client_metadata.originator`。模型目录中的 `defer_skill_tools`、`short_skill_tool_descriptions` 和 `defer_environment_context` 可选字段沿用上游模型配置。
 
