@@ -5,6 +5,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      include-macos:
+        description: Also build optional macOS Desktop disk images
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -79,6 +84,7 @@ jobs:
     uses: ./.github/workflows/desktop-release.yml
     with:
       tag: ${{ github.ref_name }}
+      include-macos: ${{ inputs.include-macos || false }}
 
   attach-desktop:
     needs: desktop
@@ -99,7 +105,18 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          test "$(find . -type f | wc -l)" -eq 10
+          # Require both architectures of every supported Windows and Linux format.
+          for arch in amd64 arm64; do
+            test -s axonhub-desktop-setup-*-"$arch".exe
+            test -s axonhub-desktop-*-linux-"$arch".tar.gz
+            test -s axonhub-desktop_*_"$arch".deb
+          done
+          test -s axonhub-desktop-*.x86_64.rpm
+          test -s axonhub-desktop-*.aarch64.rpm
+          if compgen -G '*.dmg' > /dev/null; then
+            test -s axonhub-desktop-*-amd64.dmg
+            test -s axonhub-desktop-*-arm64.dmg
+          fi
           sha256sum * > desktop-checksums.txt
           test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber ./*

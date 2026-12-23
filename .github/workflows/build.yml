@@ -102,3 +102,21 @@ jobs:
           node --test scripts/pack-frontend.test.mjs
           make build-frontend
           go test ./internal/server/static
+      - name: Share the tested frontend with Desktop
+        if: needs.changes.outputs.desktop == 'true' && github.event_name != 'push'
+        uses: actions/upload-artifact@v6
+        with:
+          name: embedded-frontend
+          path: internal/server/static/dist/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+          overwrite: true
+
+  build-desktop:
+    needs: [changes, build-frontend]
+    if: needs.changes.outputs.desktop == 'true' && github.event_name != 'push'
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/desktop-release.yml

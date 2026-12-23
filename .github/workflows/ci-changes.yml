@@ -2,6 +2,8 @@ name: Select CI checks
 on:
   workflow_call:
     outputs:
+      desktop:
+        value: ${{ jobs.changes.outputs.desktop }}
       backend:
         value: ${{ jobs.changes.outputs.backend }}
       frontend:
@@ -18,6 +20,7 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
+      desktop: ${{ steps.select.outputs.desktop }}
       backend: ${{ steps.select.outputs.backend }}
       frontend: ${{ steps.select.outputs.frontend }}
       protocol: ${{ steps.select.outputs.protocol }}

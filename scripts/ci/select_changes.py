@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 
 
-FLAGS = ("backend", "frontend", "protocol", "windows", "generation", "dependencies")
+FLAGS = ("backend", "frontend", "protocol", "windows", "generation", "dependencies", "desktop")
 
 
 def select(paths, full=False):
@@ -20,7 +20,8 @@ def select(paths, full=False):
             continue
         dependency = path in ("go.mod", "go.sum", "llm/go.mod", "llm/go.sum", "cmd/schema/go.mod", "cmd/schema/go.sum", ".go-version")
         backend = dependency or path.endswith(".go") or path.startswith(("conf/", "deploy/", "scripts/verify-go-"))
-        frontend = path.startswith(("frontend/", "scripts/pack-frontend", "internal/server/static/"))
+        desktop = path.startswith(("cmd/axonhub-desktop/", "internal/server/desktop_login"))
+        frontend = desktop or path.startswith(("frontend/", "scripts/pack-frontend", "internal/server/static/"))
         protocol = dependency or path == "internal/server/routes.go" or path.startswith((
             "llm/", "internal/server/codex_", "internal/server/orchestrator/", "internal/server/api/",
             "internal/contexts/", "scripts/codex-probes/",
@@ -31,6 +32,7 @@ def select(paths, full=False):
             return dict.fromkeys(FLAGS, True)
         result["backend"] |= backend or generation
         result["frontend"] |= frontend
+        result["desktop"] |= desktop
         result["protocol"] |= protocol
         result["windows"] |= protocol or path.startswith(("cmd/axonhub/", "internal/server/biz/", "internal/ent/"))
         result["generation"] |= generation

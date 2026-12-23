@@ -12,6 +12,14 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(result["frontend"])
         self.assertFalse(result["backend"])
 
+    def test_desktop_uses_the_embedded_frontend(self):
+        for path in ("cmd/axonhub-desktop/main.go", "cmd/axonhub-desktop/resources/icon.png", "internal/server/desktop_login.go"):
+            with self.subTest(path=path):
+                result = select([path])
+                self.assertTrue(result["desktop"])
+                self.assertTrue(result["frontend"])
+        self.assertFalse(select(["frontend/src/pages/index.tsx"])["desktop"])
+
     def test_gateway_change_keeps_windows_and_protocol(self):
         result = select(["internal/server/orchestrator/unified_history_context.go"])
         for key in ("backend", "windows", "protocol"):

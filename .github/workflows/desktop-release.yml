@@ -5,14 +5,10 @@ on:
     inputs:
       tag:
         type: string
-        required: true
-  pull_request:
-    branches: [dev]
-    paths:
-      - cmd/axonhub-desktop/**
-      - .github/workflows/desktop-release.yml
-      - .github/workflows/release.yml
-      - Makefile
+        required: false
+      include-macos:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,21 +20,18 @@ concurrency:
 
 jobs:
   package:
-    name: Desktop ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: Desktop ${{ matrix.target }}
+    continue-on-error: ${{ matrix.target == 'darwin' }}
+    runs-on: ${{ matrix.target == 'darwin' && 'macos-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: macOS, os: macos-latest, target: darwin }
-          - { name: Windows, os: ubuntu-latest, target: windows }
-          - { name: Linux, os: ubuntu-latest, target: linux }
+        target: ${{ fromJSON(inputs.include-macos && '["windows","linux","darwin"]' || '["windows","linux"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v8
-        if: inputs.tag
         with:
           name: embedded-frontend
           path: internal/server/static/dist
@@ -61,11 +54,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            # Packaging smoke test only. Release runs require the real frontend.
-            mkdir -p internal/server/static/dist
-            echo '<title>Desktop CI</title>' > internal/server/static/dist/index.html
-          fi
           printf '%s\n' "$TAG" > internal/build/VERSION
           make build-desktop MYGO_FLAGS="-platform $TARGET/amd64,$TARGET/arm64"
           mkdir installers
@@ -77,11 +65,17 @@ jobs:
               linux) cp "$dir"/*.deb "$dir"/*.rpm "$dir"/*.tar.gz installers/ ;;
             esac
           done
+          # GitHub replaces tildes in uploaded filenames. Hash the final names.
+          for file in installers/*; do
+            [[ -s "$file" ]]
+            if [[ "$file" == *'~'* ]]; then mv "$file" "${file//\~/.}"; fi
+          done
           ls -lh installers/
       - uses: actions/upload-artifact@v6
         if: inputs.tag
         with:
           name: desktop-${{ matrix.target }}
+          overwrite: true
           path: installers/
           if-no-files-found: error
           compression-level: 0

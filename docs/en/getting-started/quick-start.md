@@ -8,7 +8,7 @@ Prepare a valid API key from an AI provider such as OpenAI or Anthropic.
 
 ## Desktop and Server downloads
 
-A tagged release of this fork contains the standalone server ZIPs and Desktop installers. Choose the Windows setup executable, the macOS disk image, or a Linux DEB, RPM or tar.gz for your CPU. Verify Desktop downloads with `desktop-checksums.txt` and server archives with `checksums.txt`. Install Desktop updates manually from the same repository.
+A tagged release of this fork contains the standalone server ZIPs and Desktop installers. Choose the Windows setup executable or a Linux DEB, RPM or tar.gz for your CPU. A manual release can also include macOS disk images. Verify Desktop downloads with `desktop-checksums.txt` and server archives with `checksums.txt`. Install Desktop updates manually from the same repository.
 
 Desktop starts an embedded server on `127.0.0.1:18090` by default. It creates its own configuration and SQLite database on first launch. An existing standalone server keeps its database and channels. Use the server ZIP to upgrade that installation. Avoid running both processes against the same database.
 
