@@ -63,6 +63,12 @@ func applyResponsesContinuationBody(p *PersistentOutboundTransformer) pipeline.M
 				return nil, err
 			}
 		}
+		if c.relayToolReplay && p.state.PassThroughApplied && !gjson.GetBytes(body, "tools").Exists() {
+			body, err = sjson.SetRawBytes(body, "tools", []byte(gjson.GetBytes(effective, "tools").Raw))
+			if err != nil {
+				return nil, err
+			}
+		}
 		body, err = applyResponsesContinuationPreviousID(body, effective)
 		if err != nil {
 			return nil, err

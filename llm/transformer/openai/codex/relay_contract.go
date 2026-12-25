@@ -47,6 +47,11 @@ func (t *OutboundTransformer) normalizeResponsesContract(request *httpclient.Req
 		}
 	} else {
 		body = liftRelayToolDeclarations(body)
+		// Subsequent Lite frames can omit additional_tools. Their private
+		// reasoning mode still has no counterpart in the public relay API.
+		if gjson.GetBytes(body, "client_metadata.ws_request_header_x_openai_internal_codex_responses_lite").String() == "true" && gjson.GetBytes(body, "reasoning.context").Exists() {
+			body, _ = sjson.DeleteBytes(body, "reasoning.context")
+		}
 	}
 	// The Codex backend requires an instructions string even for a user-only
 	// health probe. Absence and the empty string carry the same prompt meaning.

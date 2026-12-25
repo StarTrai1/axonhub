@@ -17,19 +17,20 @@ import (
 )
 
 type responsesContinuation struct {
-	store          *responsesSessionStore
-	original       []byte
-	effective      []byte
-	snapshotBody   []byte
-	previous       string
-	input          []json.RawMessage
-	complete       bool
-	retain         bool
-	retentionBytes int
-	lane           *shared.ResponsesLane
-	firstOrigin    *shared.ResponsesOrigin
-	owner          *shared.ResponsesRecord
-	capture        *responsesCompletion
+	store           *responsesSessionStore
+	original        []byte
+	effective       []byte
+	snapshotBody    []byte
+	previous        string
+	input           []json.RawMessage
+	complete        bool
+	relayToolReplay bool
+	retain          bool
+	retentionBytes  int
+	lane            *shared.ResponsesLane
+	firstOrigin     *shared.ResponsesOrigin
+	owner           *shared.ResponsesRecord
+	capture         *responsesCompletion
 }
 
 func newResponsesContinuation(store *responsesSessionStore, body []byte) *responsesContinuation {
@@ -59,6 +60,7 @@ func prepareResponsesAttemptBodyWithRequest(ctx context.Context, p *PersistentOu
 	c.capture = &responsesCompletion{}
 	c.releaseRetention()
 	c.snapshotBody = nil
+	c.relayToolReplay = false
 	body := c.original
 	var payload map[string]json.RawMessage
 	if err := json.Unmarshal(body, &payload); err != nil {
@@ -103,14 +105,26 @@ func prepareResponsesAttemptBodyWithRequest(ctx context.Context, p *PersistentOu
 		if err := c.loadOwner(ctx); err != nil {
 			return nil, err
 		}
-		if c.owner != nil && c.owner.Snapshot != nil {
-			size := rawResponseSessionValuesSize(c.owner.Snapshot.Input) + rawResponseSessionValuesSize(c.owner.Snapshot.Output) + len(payload["input"])
+		var snapshot *shared.ResponsesSnapshot
+		if c.owner != nil {
+			snapshot = c.owner.Snapshot
+		}
+		if snapshot == nil {
+			var err error
+			snapshot, err = c.liteLLMToolTurn(ctx, p.state, target, payload)
+			if err != nil {
+				return nil, err
+			}
+			c.relayToolReplay = snapshot != nil
+		}
+		if snapshot != nil {
+			size := rawResponseSessionValuesSize(snapshot.Input) + rawResponseSessionValuesSize(snapshot.Output) + len(payload["input"])
 			if size > 128<<20 {
 				return nil, shared.ResponsesRecoveryError()
 			}
-			items := make([]json.RawMessage, 0, len(c.owner.Snapshot.Input)+len(c.owner.Snapshot.Output)+1)
-			historyInput, _ := normalizeResponseSessionItems(c.owner.Snapshot.Input)
-			historyOutput, _ := normalizeResponseSessionItems(c.owner.Snapshot.Output)
+			items := make([]json.RawMessage, 0, len(snapshot.Input)+len(snapshot.Output)+1)
+			historyInput, _ := normalizeResponseSessionItems(snapshot.Input)
+			historyOutput, _ := normalizeResponseSessionItems(snapshot.Output)
 			items = append(items, historyInput...)
 			items = append(items, historyOutput...)
 			items = append(items, responseSessionInputItems(payload["input"])...)
@@ -128,6 +142,12 @@ func prepareResponsesAttemptBodyWithRequest(ctx context.Context, p *PersistentOu
 		} else {
 			switch {
 			case c.owner != nil:
+				// A failed upstream turn can retire its connection. Recover before
+				// opening a new execution with an unusable connection-local ID.
+				if lane := shared.GetResponsesLane(ctx); c.firstOrigin != nil && lane != nil &&
+					c.owner.Origin.Generation != 0 && !lane.HasLease(c.owner.Origin) {
+					return nil, shared.ResponsesRecoveryError()
+				}
 				if !originMatches(c.owner.Origin, target.origin) || !target.forwardsID {
 					return nil, shared.ResponsesRecoveryError()
 				}
@@ -144,6 +164,13 @@ func prepareResponsesAttemptBodyWithRequest(ctx context.Context, p *PersistentOu
 					return nil, shared.ResponsesRecoveryError()
 				}
 			}
+		}
+	}
+	if c.relayToolReplay {
+		var err error
+		body, err = protectUnifiedHistory(ctx, body, p.state)
+		if err != nil {
+			return nil, err
 		}
 	}
 	c.effective = body
@@ -302,6 +329,9 @@ func prepareResponsesAttempt(ctx context.Context, p *PersistentOutboundTransform
 	}
 	cloned := *request
 	cloned.Messages = append(append([]llm.Message(nil), historyMessages...), request.Messages...)
+	if p.state.ResponsesContinuation.relayToolReplay {
+		cloned.Tools = parsed.Tools
+	}
 	cloned.ProviderExtensions = parsed.ProviderExtensions
 	return &cloned, nil
 }
@@ -331,6 +361,9 @@ func verifyResponsesAttempt(p *PersistentOutboundTransformer) pipeline.Middlewar
 		origin := shared.ResponsesOrigin{ChannelID: p.GetCurrentChannel().ID, Endpoint: request.URL, Format: request.APIFormat, Model: p.GetCurrentModelID(), Auth: responses.ContinuationAuthIdentity(request)}
 		if model := gjson.GetBytes(request.Body, "model").String(); model != "" {
 			origin.Model = model
+		}
+		if c.relayToolReplay && (!c.owner.Origin.SameEndpoint(origin) || gjson.GetBytes(request.Body, "previous_response_id").Exists()) {
+			return nil, compactionSourceContinuationUnavailable("the accepted tool turn changed destination")
 		}
 		if c.previous != "" && !c.complete {
 			if gjson.GetBytes(request.Body, "previous_response_id").String() != c.previous || !forwardsResponsesID(p.wrapped) || (c.owner != nil && !originMatches(c.owner.Origin, origin)) || (c.firstOrigin != nil && !originMatches(*c.firstOrigin, origin)) {

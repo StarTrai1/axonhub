@@ -90,6 +90,14 @@ func (l *ResponsesLane) RegisterLease(origin ResponsesOrigin, retire func()) boo
 	return true
 }
 
+// HasLease reports whether a previously accepted connection is still registered.
+func (l *ResponsesLane) HasLease(origin ResponsesOrigin) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_, ok := l.retire[origin]
+	return !l.closed && ok
+}
+
 func (l *ResponsesLane) ForgetLease(origin ResponsesOrigin) {
 	l.mu.Lock()
 	delete(l.retire, origin)
