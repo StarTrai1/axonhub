@@ -854,6 +854,7 @@ func (s *responsesOutboundStream) transformStreamEvent(event *httpclient.StreamE
 		}
 		s.recoverTerminalText(resp, streamEvent.Response)
 		s.recoverTerminalRefusal(resp, streamEvent.Response)
+		s.recoverTerminalTools(resp, streamEvent.Response)
 		// Response completed - emit two events: one with finish_reason, one with usage
 		s.responseCompleted = true
 		emptyCompletion := !s.hasGeneratedOutput()
