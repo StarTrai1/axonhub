@@ -58,7 +58,10 @@ func TestTokenProvider_RefreshRejection(t *testing.T) {
 					require.Contains(t, string(httpErr.Body), "sign in again")
 				}
 			}
-			outcome := p.runAutoRefreshOnce(context.Background(), time.Minute)
+			outcome, code := p.runAutoRefreshOnce(context.Background(), time.Minute)
+			if tt.permanent && tt.status == http.StatusUnauthorized {
+				require.Equal(t, unknownOAuthErrorCode, code)
+			}
 			// Automatic refresh also stops for a provider-declared invalid grant
 			// on 403; the stricter foreground fingerprint rule stays unchanged.
 			if tt.permanent || tt.status == http.StatusForbidden {

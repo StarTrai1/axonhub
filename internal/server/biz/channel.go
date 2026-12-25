@@ -102,6 +102,7 @@ type Channel struct {
 type ChannelServiceParams struct {
 	fx.In
 
+	Lifecycle  fx.Lifecycle
 	ModelCache *ModelCacheService
 
 	CacheConfig     xcache.Config
@@ -151,6 +152,13 @@ func NewChannelService(params ChannelServiceParams) *ChannelService {
 
 	svc.channelNotifier = notifier
 
+	// The plugin manager subscribes during construction, after this cache loads.
+	// Wait for Fx startup so an immediate OAuth rejection reaches installed plugins.
+	if params.Lifecycle != nil {
+		svc.deferTokenRefresh = true
+		params.Lifecycle.Append(fx.StartHook(svc.startPendingTokenProviders))
+	}
+
 	svc.enabledChannelsCache = live.NewCache(live.Options[[]*Channel]{
 		Name:            "axonhub:enabled_channels",
 		InitialValue:    []*Channel{},
@@ -186,6 +194,11 @@ type ChannelService struct {
 
 	enabledChannelsCache *live.Cache[[]*Channel]
 	channelNotifier      watcher.Notifier[live.CacheEvent[struct{}]]
+
+	// Cache swaps can race startup. Only the latest pre-start snapshot should run.
+	tokenRefreshMu        sync.Mutex
+	deferTokenRefresh     bool
+	pendingTokenProviders []*Channel
 
 	// limiterForgetter is invoked after channel mutations so the orchestrator's
 	// ChannelLimiterManager can drop the limiter entry for the affected channel.
@@ -368,20 +381,41 @@ func canReuseChannel(existing *Channel, next *ent.Channel) bool {
 		existing.AutoSyncSupportedModels == next.AutoSyncSupportedModels && existing.AutoSyncModelPattern == next.AutoSyncModelPattern
 }
 
+func startTokenProviders(channels []*Channel) {
+	for _, ch := range channels {
+		if ch != nil && ch.startTokenProvider != nil {
+			ch.startTokenProvider()
+		}
+	}
+}
+
+func (svc *ChannelService) startPendingTokenProviders() {
+	svc.tokenRefreshMu.Lock()
+	defer svc.tokenRefreshMu.Unlock()
+
+	svc.deferTokenRefresh = false
+	startTokenProviders(svc.pendingTokenProviders)
+	svc.pendingTokenProviders = nil
+}
+
 func (svc *ChannelService) onEnabledChannelsSwap(old, new []*Channel) {
 	svc.cacheVersion.Add(1)
+
+	svc.tokenRefreshMu.Lock()
+	defer svc.tokenRefreshMu.Unlock()
 	previous := make(map[*Channel]struct{}, len(old))
 	for _, ch := range old {
 		previous[ch] = struct{}{}
 	}
 	retained := make(map[*Channel]struct{}, len(new))
-
 	for _, ch := range new {
 		retained[ch] = struct{}{}
-		_, existed := previous[ch]
-		if !existed && ch != nil && ch.startTokenProvider != nil {
+		if _, existed := previous[ch]; !svc.deferTokenRefresh && !existed && ch != nil && ch.startTokenProvider != nil {
 			ch.startTokenProvider()
 		}
+	}
+	if svc.deferTokenRefresh {
+		svc.pendingTokenProviders = new
 	}
 
 	if len(old) == 0 {
