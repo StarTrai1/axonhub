@@ -68,7 +68,7 @@ func (c *responsesContinuation) liteLLMToolTurn(ctx context.Context, state *Pers
 		seen[id] = true
 	}
 	tools := gjson.GetBytes(body, "tools")
-	if len(seen) != len(results) || !tools.IsArray() || len(tools.Array()) == 0 || len(body)+len(response)+len(c.original) > nativeCompactionMaxSourceBytes {
+	if len(seen) != len(results) || !tools.IsArray() || len(body)+len(response)+len(c.original) > nativeCompactionMaxSourceBytes {
 		return nil, nil
 	}
 	// The relay lifted additional_tools out of the original Lite input. The
@@ -86,6 +86,7 @@ func liteToolResults(raw []byte) map[string]string {
 		return nil
 	}
 	results := make(map[string]string)
+	hasCustom := false
 	for _, item := range items.Array() {
 		switch kind := item.Get("type").String(); kind {
 		case "function_call_output", "custom_tool_call_output":
@@ -94,13 +95,19 @@ func liteToolResults(raw []byte) map[string]string {
 				return nil
 			}
 			results[id] = strings.TrimSuffix(kind, "_output")
+			hasCustom = hasCustom || kind == "custom_tool_call_output"
 		case "message", "":
-			if item.Get("role").String() != "developer" {
+			if role := item.Get("role").String(); role != "developer" && (role != "user" || len(results) == 0) {
 				return nil
 			}
 		default:
 			return nil
 		}
+	}
+	// Ordinary function results remain incremental. Only custom results
+	// require the relay to receive the matching call explicitly.
+	if !hasCustom {
+		return nil
 	}
 	return results
 }

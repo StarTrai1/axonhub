@@ -84,7 +84,7 @@ func TestLiteLLMToolContinuationFromAcceptedWindow(t *testing.T) {
 		{"not lite", `"true"`, `"false"`},
 		{"different call", "call_1", "call_2"},
 		{"different kind", "custom_tool_call_output", "function_call_output"},
-		{"user message", "developer", "user"},
+		{"assistant message", "developer", "assistant"},
 		{"duplicate", `"input":[`, `"input":[{"type":"custom_tool_call_output","call_id":"call_1","output":"duplicate"},`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -100,6 +100,23 @@ func TestLiteLLMToolContinuationFromAcceptedWindow(t *testing.T) {
 	actual, err := prepareResponsesAttemptBody(foreign, p, target)
 	require.NoError(t, err)
 	require.JSONEq(t, delta, string(actual))
+
+	// A previous successful replay may have an empty tool list. Keep it
+	// empty, but still send the prior call before the new result and user text.
+	secondID := id + "_second"
+	lane.Remember(shared.ResponsesRecord{ID: secondID, Origin: origin})
+	shared.GetResponsesAttempt(ctx).SetOrigin(origin)
+	prior := []byte(base + `,"tools":[],"input":[{"role":"user","content":"inspect"}]}`)
+	require.NoError(t, adapter.archiveHistoryResponse(ctx, prior, []byte(strings.Replace(string(completed), id, secondID, 1))))
+	followup := strings.Replace(strings.Replace(delta, id, secondID, 1), "developer", "user", 1)
+	state.ResponsesContinuation = newResponsesContinuation(store, []byte(followup))
+	actual, err = prepareResponsesAttemptBody(ctx, p, target)
+	require.NoError(t, err)
+	require.False(t, gjson.GetBytes(actual, "previous_response_id").Exists())
+	require.Equal(t, "[]", gjson.GetBytes(actual, "tools").Raw)
+	require.Equal(t, "custom_tool_call", gjson.GetBytes(actual, "input.1.type").String())
+	require.Equal(t, "user", gjson.GetBytes(actual, "input.3.role").String())
+	require.Nil(t, liteToolResults([]byte(`[{"type":"function_call_output","call_id":"c","output":"result"}]`)))
 }
 
 func TestResponsesRetryRetiredLeaseBeforeDispatch(t *testing.T) {
